@@ -93,6 +93,13 @@ export function applyOpenRouterView(
 	const models = readPiCatalog(source).filter(
 		(model) => !isChatModel(model) || isOpenRouterFreeModel(model),
 	);
+	// No openrouter models found (e.g. OMP host, or openrouter not
+	// configured): removing any stale overlay is correct; registering a
+	// provider with no models and no baseUrl would throw on strict hosts.
+	if (models.length === 0) {
+		removeOverlay(pi);
+		return 0;
+	}
 	pi.registerProvider(PROVIDER_OPENROUTER, {
 		models: models as unknown as ProviderModelConfig[],
 	});
