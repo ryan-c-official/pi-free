@@ -130,12 +130,14 @@ describe("freepi registration", () => {
 		expect(commands).toContain("toggle-freepi");
 	});
 
-	it("registers on OMP with the anonymous bearer, not a placeholder", async () => {
+	it("hides on OMP without a key (no anonymous tier)", async () => {
 		const { host, legacy } = ompHost();
 		await freepi(host);
 		const call = legacy.find((c) => c.name === "freepi");
 		expect(call).toBeDefined();
-		expect(call!.config.apiKey).toBe("anonymous");
+		// freepi requires a JWT; with no key resolve() yields nothing and the
+		// catalog is empty at registration time, so the bridge emits no apiKey.
+		expect(call!.config.apiKey).toBeUndefined();
 	});
 
 	it("uses a configured key on OMP when one is set", async () => {
@@ -147,37 +149,13 @@ describe("freepi registration", () => {
 });
 
 describe("catalog classification", () => {
-	it("freepi treats unpriced models as free and priced ones as paid", async () => {
-		const { isFreeFreepiModel, toFreepiModel } = await import("../providers/freepi/freepi.ts");
-		expect(isFreeFreepiModel({ id: "a", pricing: null })).toBe(true);
-		expect(isFreeFreepiModel({ id: "b" })).toBe(true);
-		expect(isFreeFreepiModel({ id: "c-free" })).toBe(true);
-		expect(
-			isFreeFreepiModel({ id: "d", pricing: { prompt: 0.5, completion: 1.5 } }),
-		).toBe(false);
-		// A zero-priced row is free even though pricing is published.
-		expect(
-			isFreeFreepiModel({ id: "e", pricing: { prompt: 0, completion: 0 } }),
-		).toBe(true);
-
-		// Published config carries the upstream's window/max and the chat shape.
-		const cfg = toFreepiModel({
-			id: "m",
-			context_length: 128_000,
-			max_completion_tokens: 4_096,
-		});
-		expect(cfg.contextWindow).toBe(128_000);
-		expect(cfg.maxTokens).toBe(4_096);
-		expect(cfg.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
-	});
-
-	it("freepi media id pattern matches generators only", async () => {
-		const { MEDIA_ID_PATTERN } = await import("../providers/freepi/freepi.ts");
-		expect(MEDIA_ID_PATTERN.test("flux-image")).toBe(true);
-		expect(MEDIA_ID_PATTERN.test("some-tts")).toBe(true);
-		expect(MEDIA_ID_PATTERN.test("sdxl-diffusion")).toBe(true);
-		expect(MEDIA_ID_PATTERN.test("video-gen")).toBe(true);
-		expect(MEDIA_ID_PATTERN.test("deepseek-chat")).toBe(false);
+	it("freepi classifies by access field, not pricing", async () => {
+		const { isFreeFreepiModel } = await import("../providers/freepi/freepi-models.ts");
+		expect(isFreeFreepiModel({ id: "a", free: true })).toBe(true);
+		expect(isFreeFreepiModel({ id: "b", access: "free_unlimited" })).toBe(true);
+		expect(isFreeFreepiModel({ id: "c", access: "free" })).toBe(true);
+		expect(isFreeFreepiModel({ id: "d", access: "premium_only" })).toBe(false);
+		expect(isFreeFreepiModel({ id: "e" })).toBe(false);
 	});
 
 	it("mistral-vibe classifies against the built-in table by default", async () => {

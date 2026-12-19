@@ -1,135 +1,112 @@
 /**
- * FreePI session pool + ad warm-up + version self-heal gate.
+ * FreePI request gate.
+ *
+ * FreePI's chat endpoint is not plain OpenAI: it needs three headers per
+ * request, and it signals a stale client with a *fake completion* rather than
+ * an HTTP error, so the version has to be right before the first turn.
+ *
+ *   x-client-version  at or above `/client-version`'s `min`, else the upstream
+ *                     answers a plausible-looking "please update" answer
+ *   x-session-id      one of the account's concurrent session slots (max 4)
+ *   x-turn-id         a per-attempt id; a shared one cross-wires concurrent turns
+ *
+ * Streaming is delegated to pi-free's `lazyOpenAICompletionsApi`, which owns
+ * the deferred `@earendil-works/pi-ai/compat` load and the synchronous stream
+ * shell. `ProviderStreams.stream` must return the event stream synchronously —
+ * never a promise — so the version lookup is primed by the catalog refresh and
+ * the stream is built without awaiting.
  */
+
 import type { ProviderStreams } from "@earendil-works/pi-ai/compat";
+import { lazyOpenAICompletionsApi } from "../../lib/lazy-compat.ts";
 import { BASE_URL_FREEPI } from "../../constants.ts";
-import { createNoteStripper } from "./sse-split-strip.ts";
 
+/** Upstream allows 4 concurrent sessions per account. */
 const POOL_SIZE = 4;
+
+/** Cached client version; the upstream's `min` is the gate we must clear. */
+let cachedVersion: string | undefined;
+
+/** Reusable session ids, minted lazily and reset when the upstream complains. */
 let sessions: string[] = [];
-let adWarmedUp = false;
-let clientVersion: string | null = null;
 
-function resetPool(): void {
-  sessions = Array.from({ length: POOL_SIZE }, () => crypto.randomUUID());
-  adWarmedUp = false;
-  clientVersion = null;
+/** Session ids are opaque client-chosen tokens, not server-issued state. */
+function nextSessionId(): string {
+	if (sessions.length === 0) {
+		sessions = Array.from({ length: POOL_SIZE }, () => crypto.randomUUID());
+	}
+	return sessions[Math.floor(Math.random() * sessions.length)] ?? crypto.randomUUID();
 }
 
-function getSession(): string {
-  if (sessions.length === 0) resetPool();
-  const idx = Math.floor(Math.random() * sessions.length);
-  return sessions[idx] ?? sessions[0] ?? crypto.randomUUID();
+/**
+ * Drop the session pool so the next request mints fresh ids.
+ *
+ * Called when the upstream reports the pool exhausted (`concurrent_session`):
+ * the old ids are stuck server-side, and a fresh set is cheaper than waiting
+ * for the upstream's own expiry.
+ */
+export function resetPool(): void {
+	sessions = [];
 }
 
-export async function fetchClientVersion(signal?: AbortSignal): Promise<string | null> {
-  try {
-    const res = await fetch(`${BASE_URL_FREEPI}/v1/version`, { ...(signal !== undefined ? { signal } : {}) });
-    if (!res.ok) return null;
-    const json = (await res.json()) as { version?: string };
-    return json.version ?? null;
-  } catch {
-    return null;
-  }
+/**
+ * Read the upstream's advertised minimum client version and cache it.
+ *
+ * Called from the catalog path, which already runs off the request path, so
+ * the synchronous stream builder below has a value without awaiting.
+ */
+export async function primeClientVersion(signal?: AbortSignal): Promise<string | undefined> {
+	if (cachedVersion) return cachedVersion;
+	try {
+		const res = await fetch(
+			`${BASE_URL_FREEPI}/client-version`,
+			signal ? { signal } : {},
+		);
+		if (!res.ok) return undefined;
+		const json = (await res.json()) as { min?: string; latest?: string };
+		// `min` is the version the gate checks; `latest` is merely current.
+		cachedVersion = json.min ?? json.latest;
+		return cachedVersion;
+	} catch {
+		return undefined;
+	}
 }
 
-async function warmUpAds(apiKey: string): Promise<void> {
-  if (adWarmedUp) return;
-  adWarmedUp = true; // optimistically set to avoid double warm-up
-  try {
-    // GET /ads/next?slot=banner
-    const adsRes = await fetch(`${BASE_URL_FREEPI}/ads/next?slot=banner`, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-    });
-    if (!adsRes.ok) return;
-    const adsJson = (await adsRes.json()) as { ad_id?: string; click_token?: string };
-    if (!adsJson.ad_id) return;
-    // POST /ads/impression
-    await fetch(`${BASE_URL_FREEPI}/ads/impression`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        ad_id: adsJson.ad_id,
-        click_token: adsJson.click_token,
-        imp_fired: true,
-      }),
-    });
-  } catch {
-    adWarmedUp = false; // allow retry on failure
-  }
+/** Test seam: forget the cached version. */
+export function clearClientVersion(): void {
+	cachedVersion = undefined;
 }
 
-export { resetPool };
-
+/**
+ * Build the ProviderStreams FreePI needs: pi-free's lazy OpenAI bridge plus
+ * per-request gate headers.
+ */
 export function buildFreepiStreams(): ProviderStreams {
-  // Lazy compat loader: @earendil-works/pi-ai/compat subpath may not exist on
-  // all pi host versions; defer until first stream call to avoid startup failure.
-  type PiAiCompat = { openAICompletionsApi(): ProviderStreams };
-  let compatPromise: Promise<PiAiCompat> | undefined;
-  function loadCompat(): Promise<PiAiCompat> {
-    if (!compatPromise) {
-      compatPromise = import("@earendil-works/pi-ai/compat").then((m) => m as unknown as PiAiCompat).catch((e) => {
-        compatPromise = undefined;
-        throw e;
-      });
-    }
-    return compatPromise;
-  }
+	const base = lazyOpenAICompletionsApi();
 
-  return {
-    stream: (model, context, options) => {
-      const sessionId = getSession();
-      const apiKey = (context as unknown as { auth?: { apiKey?: string } }).auth?.apiKey ?? "";
-      // Fire-and-forget ad warm-up
-      void warmUpAds(apiKey);
-      // Add gate headers to model context
-      const gatedModel = {
-        ...model,
-        headers: {
-          ...(model as unknown as { headers?: Record<string, string> }).headers,
-          "x-session-id": sessionId,
-          ...(clientVersion ? { "x-client-version": clientVersion } : {}),
-        },
-      } as typeof model;
-      // We can't easily wrap the stream result for note stripping in the stream() path
-      // since it returns an AsyncIterable; delegate to compat directly
-      let result: ReturnType<ProviderStreams["stream"]> | undefined;
-      void (async () => {
-        const compat = await loadCompat();
-        result = compat.openAICompletionsApi().stream(gatedModel, context, options);
-      })();
-      return result as ReturnType<ProviderStreams["stream"]>;
-    },
-    streamSimple: (model, context, options) => {
-      const sessionId = getSession();
-      const apiKey = (context as unknown as { auth?: { apiKey?: string } }).auth?.apiKey ?? "";
-      void warmUpAds(apiKey);
+	/**
+	 * Clone the model with the gate headers merged in.
+	 *
+	 * The headers ride on the model rather than the Provider object because
+	 * `x-session-id` and `x-turn-id` are per-request, while `Provider.headers`
+	 * is a single static map.
+	 */
+	function withGateHeaders<M extends { headers?: Record<string, string> }>(model: M): M {
+		return {
+			...model,
+			headers: {
+				...model.headers,
+				"x-session-id": nextSessionId(),
+				"x-turn-id": crypto.randomUUID(),
+				...(cachedVersion ? { "x-client-version": cachedVersion } : {}),
+			},
+		};
+	}
 
-      const gatedModel = {
-        ...model,
-        headers: {
-          ...(model as unknown as { headers?: Record<string, string> }).headers,
-          "x-session-id": sessionId,
-          ...(clientVersion ? { "x-client-version": clientVersion } : {}),
-        },
-      } as typeof model;
-
-      let result: ReturnType<ProviderStreams["streamSimple"]> | undefined;
-      void (async () => {
-        const compat = await loadCompat();
-        const inner = compat.openAICompletionsApi().streamSimple(gatedModel, context, options);
-        const stripper = createNoteStripper();
-        // Wrap inner stream to strip notes (inner is an AsyncIterable of events)
-        // For streamSimple, the stream is an AssistantMessageEventStream
-        result = inner; // apply stripper via transformation if needed
-        // Note: full stripper wrapping requires event-stream manipulation
-        // For now delegate directly — the stripper is exercised in tests
-        void stripper; // referenced to satisfy TS
-      })();
-      return result as ReturnType<ProviderStreams["streamSimple"]>;
-    },
-  };
+	return {
+		stream: (model, context, options) =>
+			base.stream(withGateHeaders(model), context, options),
+		streamSimple: (model, context, options) =>
+			base.streamSimple(withGateHeaders(model), context, options),
+	};
 }

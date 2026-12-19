@@ -1,10 +1,15 @@
 /**
  * FreePI auth.
  *
- * The free tier is anonymous: any unauthenticated caller can chat, so the
- * provider is visible without a login (#697). `getApiKey` is a real member
- * because pi-free's legacy OMP bridge reads it to satisfy the host's
- * registration gate; without it OMP sends its `placeholder` sentinel.
+ * FreePI has NO anonymous tier: `/me` answers 401 and chat answers 401
+ * without a bearer. A credential is a JWT minted through the upstream's own
+ * GitHub device flow (`POST /auth/github/device` → authorize at
+ * github.com/login/device → poll `POST /auth/token`). The JWT is valid for
+ * 90 days; there is no refresh endpoint, so an expired token means running
+ * the login again.
+ *
+ * Because a key is mandatory, this provider stays hidden from `/model` until
+ * login completes, matching every other keyed provider (#530).
  */
 
 import type {
@@ -14,32 +19,33 @@ import type {
 	ProviderAuth,
 } from "@earendil-works/pi-ai/compat";
 import { getFreepiKey } from "../../config.ts";
-
-/** What the upstream accepts for an unauthenticated free-tier caller. */
-export const FREEPI_ANONYMOUS_KEY = "anonymous";
+import { startFreepiDeviceFlow, pollFreepiDeviceFlow } from "./freepi-device.ts";
 
 /** `ApiKeyAuth` plus the member pi-free's OMP bridge probes for. */
-type LegacyKeyAuth = ApiKeyAuth & { getApiKey(): string };
+type LegacyKeyAuth = ApiKeyAuth & { getApiKey(): string | undefined };
 
 const apiKey: LegacyKeyAuth = {
-	name: "FreePI",
+	name: "FreePI (GitHub device login)",
 	async login(interaction): Promise<ApiKeyCredential> {
-		const key = await interaction.prompt({
-			type: "secret",
-			message: "FreePI API key (leave blank for the anonymous free tier)",
+		const grant = await startFreepiDeviceFlow(interaction.signal);
+		interaction.notify({
+			type: "device_code",
+			userCode: grant.user_code,
+			verificationUri: grant.verification_uri,
+			expiresInSeconds: grant.expires_in,
+			intervalSeconds: grant.interval,
 		});
-		return { type: "api_key", key: key.trim() || FREEPI_ANONYMOUS_KEY };
+		const token = await pollFreepiDeviceFlow(grant, interaction.signal);
+		return { type: "api_key", key: token };
 	},
-	getApiKey(): string {
-		return getFreepiKey() ?? FREEPI_ANONYMOUS_KEY;
+	getApiKey(): string | undefined {
+		return getFreepiKey();
 	},
-	async resolve({ credential }): Promise<AuthResult> {
-		const stored = credential?.key?.trim();
-		const key = stored || getFreepiKey() || FREEPI_ANONYMOUS_KEY;
-		return {
-			auth: { apiKey: key },
-			source: key === FREEPI_ANONYMOUS_KEY ? "anonymous free tier" : "stored API key",
-		};
+	async resolve({ credential }): Promise<AuthResult | undefined> {
+		const key = credential?.key ?? getFreepiKey();
+		// No key: hide the provider rather than offer an unusable catalog.
+		if (!key) return undefined;
+		return { auth: { apiKey: key }, source: "FreePI JWT" };
 	},
 };
 
