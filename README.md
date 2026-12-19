@@ -38,7 +38,29 @@ For the latest unreleased GitHub changes instead:
 pi install git:github.com/apmantza/pi-free
 ```
 
-Press `Ctrl+L` to open the model picker. The global free-only setting is enabled by default.
+### OMP (oh-my-pi)
+
+This fork is also an OMP extension. It declares `omp.extensions` alongside
+`pi.extensions`, both pointing at the same built entry:
+
+```jsonc
+"pi":  { "extensions": ["./dist/index.js"] },
+"omp": { "extensions": ["./dist/index.js"] }
+```
+
+Install it into OMP's plugin directory:
+
+```bash
+git clone https://github.com/ryan-c-official/pi-free
+cd pi-free && npm install && npm run build
+ln -s "$PWD" ~/.omp/plugins/node_modules/pi-free
+```
+
+OMP has no `registerNativeProvider`, so registration goes through the legacy
+`registerProvider(name, config)` bridge. Both the bridge and the native path are
+exercised by tests, including the credential shape each host requires.
+
+Press `Ctrl+L` (pi) or the model picker (OMP) to open the model selector. The global free-only setting is enabled by default.
 
 `opencode-free` models also need [Bun](https://bun.sh): without it, OpenCode answers with `429 FreeUsageLimitError` even when your quota is fine. pi-free finds Bun on `PATH` or in its default install locations. If yours is elsewhere, set `PI_FREE_OPENCODE_BUN` to its full path. Other providers do not need Bun. As a last resort, a Bun-compiled Pi tries its own runtime.
 
@@ -77,6 +99,53 @@ First run creates `~/.pi/free.json`. Add extension-provider keys there or use th
   "anyapi_api_key": "..."
 }
 ```
+
+## Mistral Vibe and FreePI
+
+Two additional free lanes, registered through the same native lifecycle as every
+other pi-free provider (`/toggle-mistral-vibe`, `/toggle-freepi` included).
+
+### Mistral Vibe — `mistral-vibe`
+
+OAuth 2.0 device flow against a Mistral Vibe plan. No static key exists, so the
+provider stays **hidden until login succeeds**.
+
+```
+/login mistral-vibe
+```
+
+pi prints a URL and a code; the token is written to
+`~/.pi/agent/auth.json` under `freeloader-pi-mistral-vibe` and refreshed
+ahead of expiry by a single-flight mutex (a concurrent burst costs one
+network call).
+
+Free models come from a built-in table and can be overridden:
+
+```bash
+MISTRAL_VIBE_FREE_MODELS=mistral-small-latest,codestral-latest
+```
+
+| Config key | Env var | Default |
+| --- | --- | --- |
+| `mistral_vibe_client_id` | `MISTRAL_VIBE_CLIENT_ID` | `""` |
+| `mistral_vibe_free_models` | `MISTRAL_VIBE_FREE_MODELS` | built-in table |
+| `mistral_vibe_show_paid` | `MISTRAL_VIBE_SHOW_PAID` | `false` |
+
+### FreePI — `freepi`
+
+Anonymous free tier (15 000 credits/day, resets 00:00 UTC). No signup needed —
+the provider resolves a real `anonymous` bearer, never a placeholder sentinel.
+Set `FREEPI_API_KEY` to use a key instead; a blank value counts as unset.
+
+Three upstream requirements are handled transparently: a 4-slot rotating session
+pool (concurrent-session cap), a fire-and-forget ad impression before each chat,
+and U+2063/U+2060 note stripping on streamed content, reasoning, and
+tool-argument deltas.
+
+| Config key | Env var | Default |
+| --- | --- | --- |
+| `freepi_key` | `FREEPI_API_KEY` | anonymous |
+| `freepi_show_paid` | `FREEPI_SHOW_PAID` | `false` |
 
 ## Infron rate-limit continuation
 
@@ -121,10 +190,10 @@ Caveats:
 
 | Category | Providers |
 | --- | --- |
-| Free/free-tier | Kilo, Cline, LLM7, AMD Token Lab, Xkiro, TokenRouter, Agnes AI, and eligible models from other catalogs |
+| Free/free-tier | Kilo, Cline, LLM7, AMD Token Lab, Xkiro, TokenRouter, Agnes AI, **Mistral Vibe**, **FreePI**, and eligible models from other catalogs |
 | Freemium | AnyAPI, Requesty, OrcaRouter, TrustedRouter |
 | Paid/trial | ZenMux, DeepInfra trial, Novita, Routeway, OpenGateway, B.AI, StepFun, GMI Cloud, Venice AI, Infron AI, InferX, Merge, Command Code, FastRouter, SambaNova, Ollama Cloud (SambaNova and Ollama Cloud have no free tier), and paid catalog entries from other providers |
-| Native lifecycle | Kilo, Cline, LLM7, Ollama Cloud, AnyAPI, SambaNova, TokenRouter, ZenMux, DeepInfra, Novita, Routeway, OpenGateway, B.AI, FastRouter, Requesty, StepFun, GMI Cloud, Agnes AI, Venice AI, Infron AI, Merge, Command Code, OrcaRouter, Xkiro, InferX, AMD Token Lab, TrustedRouter |
+| Native lifecycle | Kilo, Cline, LLM7, Ollama Cloud, AnyAPI, SambaNova, TokenRouter, ZenMux, DeepInfra, Novita, Routeway, OpenGateway, B.AI, FastRouter, Requesty, StepFun, GMI Cloud, Agnes AI, Venice AI, Infron AI, Merge, Command Code, OrcaRouter, Xkiro, InferX, AMD Token Lab, TrustedRouter, Mistral Vibe, FreePI |
 | Built-in | OpenCode free (`opencode-free`) — captured from Pi's built-in OpenCode catalog and refreshed in place after session start from the public Zen endpoint, so new models appear without waiting for a Pi release. OpenRouter and OpenCode Go are Pi's own providers and are not wrapped; OpenRouter gets a filter-only free view of Pi's catalog (`/toggle-openrouter`) |
 
 Provider availability, authentication, and exact API-key names are maintained in [docs/providers.md](docs/providers.md). pi-free does not publish model counts as guarantees because provider catalogs change — but a dated **free-model snapshot** (per-provider model lists + usage conditions) is maintained in [docs/free_models.md](docs/free_models.md).

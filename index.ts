@@ -97,6 +97,10 @@ import xkiro from "./providers/xkiro/xkiro.ts";
 import inferx from "./providers/inferx/inferx.ts";
 import amdTokenlab from "./providers/amd-tokenlab/amd-tokenlab.ts";
 import trustedrouter from "./providers/trustedrouter/trustedrouter.ts";
+import unorouter from "./providers/unorouter/unorouter.ts";
+import openference from "./providers/openference/openference.ts";
+import mistralVibe from "./providers/mistral-vibe/mistral-vibe.ts";
+import freepi from "./providers/freepi/freepi.ts";
 
 /**
  * Single source of truth for unique provider extensions (providers NOT
@@ -134,6 +138,10 @@ const UNIQUE_PROVIDERS: ReadonlyArray<(pi: ExtensionAPI) => Promise<void>> = [
 	inferx,
 	amdTokenlab,
 	trustedrouter,
+	unorouter,
+	openference,
+	mistralVibe,
+	freepi,
 ];
 
 const _logger = createLogger("pi-free");

@@ -49,6 +49,8 @@ import {
 	PROVIDER_INFRON,
 	PROVIDER_MERGE,
 	PROVIDER_COMMANDCODE,
+	PROVIDER_UNOROUTER,
+	PROVIDER_OPENFERENCE,
 } from "./constants.ts";
 // SAFETY: This re-export is intentional — every provider module imports its
 // `PROVIDER_*` constant via `from "../../config.ts"` (see providers/kilo/kilo.ts,
@@ -141,6 +143,11 @@ interface PiFreeConfig {
 	deepinfra_show_paid?: boolean;
 	sambanova_show_paid?: boolean;
 	novita_show_paid?: boolean;
+	mistral_vibe_client_id?: string;
+	mistral_vibe_free_models?: string[];
+	mistral_vibe_show_paid?: boolean;
+	freepi_key?: string;
+	freepi_show_paid?: boolean;
 	venice_show_paid?: boolean;
 	infron_show_paid?: boolean;
 	merge_show_paid?: boolean;
@@ -163,6 +170,10 @@ interface PiFreeConfig {
 	amd_tokenlab_show_paid?: boolean;
 	trustedrouter_api_key?: string;
 	trustedrouter_show_paid?: boolean;
+	unorouter_api_key?: string;
+	unorouter_show_paid?: boolean;
+	openference_api_key?: string;
+	openference_show_paid?: boolean;
 	opencode_show_paid?: boolean;
 	opencode_free_show_paid?: boolean;
 	// Read-only legacy key (2.8.x wrote it): `true` still means "all" for
@@ -236,6 +247,8 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	deepinfra_show_paid: false,
 	sambanova_show_paid: false,
 	novita_show_paid: false,
+	mistral_vibe_show_paid: false,
+	freepi_show_paid: false,
 	venice_show_paid: false,
 	infron_show_paid: false,
 	merge_show_paid: false,
@@ -258,6 +271,10 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	amd_tokenlab_show_paid: false,
 	trustedrouter_api_key: "",
 	trustedrouter_show_paid: false,
+	unorouter_api_key: "",
+	unorouter_show_paid: false,
+	openference_api_key: "",
+	openference_show_paid: false,
 	opencode_show_paid: false,
 	opencode_free_show_paid: false,
 
@@ -523,6 +540,16 @@ const PROVIDER_META: readonly ProviderMeta[] = [
 		showPaidKey: "trustedrouter_show_paid",
 	},
 	{
+		id: PROVIDER_UNOROUTER,
+		prefix: "UNOROUTER",
+		showPaidKey: "unorouter_show_paid",
+	},
+	{
+		id: PROVIDER_OPENFERENCE,
+		prefix: "OPENFERENCE",
+		showPaidKey: "openference_show_paid",
+	},
+	{
 		id: PROVIDER_FASTROUTER,
 		prefix: "FASTROUTER",
 		showPaidKey: "fastrouter_show_paid",
@@ -739,6 +766,43 @@ export function getSambanovaShowPaid(): boolean {
 
 export function getNovitaShowPaid(): boolean {
 	return resolveBool("NOVITA_SHOW_PAID", loadConfigFile().novita_show_paid);
+}
+
+/** Mistral Vibe OAuth client id (device flow). */
+export function getMistralVibeClientId(): string {
+	return resolve("MISTRAL_VIBE_CLIENT_ID", loadConfigFile().mistral_vibe_client_id) ?? "";
+}
+
+/**
+ * Explicit free-model allowlist for the Vibe plan. `null` means "use the
+ * built-in table"; an empty list is a real answer (hide every model).
+ */
+export function getMistralVibeFreeModels(): string[] | null {
+	const env = process.env["MISTRAL_VIBE_FREE_MODELS"];
+	if (env !== undefined && env.trim() !== "") {
+		return env.split(",").map((s) => s.trim()).filter(Boolean);
+	}
+	const fromFile = loadConfigFile().mistral_vibe_free_models;
+	return fromFile === undefined ? null : fromFile;
+}
+
+export function getMistralVibeShowPaid(): boolean {
+	return resolveBool("MISTRAL_VIBE_SHOW_PAID", loadConfigFile().mistral_vibe_show_paid);
+}
+
+/**
+ * FreePI API key. Blank means unset — an empty bearer would suppress the
+ * upstream's anonymous free tier instead of enabling it.
+ */
+export function getFreepiKey(): string | undefined {
+	const env = process.env["FREEPI_API_KEY"]?.trim();
+	if (env) return env;
+	const fromFile = loadConfigFile().freepi_key?.trim();
+	return fromFile ? fromFile : undefined;
+}
+
+export function getFreepiShowPaid(): boolean {
+	return resolveBool("FREEPI_SHOW_PAID", loadConfigFile().freepi_show_paid);
 }
 
 export function getVeniceShowPaid(): boolean {
@@ -988,6 +1052,25 @@ export function getTrustedrouterShowPaid(): boolean {
 		loadConfigFile().trustedrouter_show_paid,
 	);
 }
+export function getUnoRouterApiKey(): string | undefined {
+	return resolve("UNOROUTER_API_KEY", loadConfigFile().unorouter_api_key);
+}
+
+export function getUnoRouterShowPaid(): boolean {
+	return resolveBool("UNOROUTER_SHOW_PAID", loadConfigFile().unorouter_show_paid);
+}
+
+export function getOpenferenceApiKey(): string | undefined {
+	return resolve("OPENFERENCE_API_KEY", loadConfigFile().openference_api_key);
+}
+
+export function getOpenferenceShowPaid(): boolean {
+	return resolveBool(
+		"OPENFERENCE_SHOW_PAID",
+		loadConfigFile().openference_show_paid,
+	);
+}
+
 
 export function getKiloApiKey(): string | undefined {
 	return resolve("KILO_API_KEY", loadConfigFile().kilo_api_key);

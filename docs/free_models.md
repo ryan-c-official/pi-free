@@ -314,6 +314,39 @@ The catalog exposes no pricing; classification is name-based. **Not verified:** 
 
 Catalog discovery is keyed. Each model is priced from a single route, and only text/tool-use models are listed. **Not verified:** the audit account was out of credits (402); a positive balance may be required even for a $0 route, and the free id was not recorded.
 
+### UnoRouter (`unorouter`) — 72 free text · not verified
+
+Key required (`UNOROUTER_API_KEY`). The catalog carries no pricing block; free is determined solely by the `:free` id suffix. Non-chat rows (image, diffusion, TTS, embedding) are dropped by name pattern. **Not verified:** no key was available; the count comes from the public `/v1/models` endpoint through pi-free's real fetcher on 2026-12-19. Many ids in the free set duplicate models available from Xkiro and OrcaRouter under different suffixes; treat the net count as lower than 72 once cross-gateway deduplication is applied.
+
+<details><summary>Sample free ids (from /v1/models on 2026-12-19)</summary>
+
+```text
+gpt-6:free
+gpt-5.6-luna:free
+gpt-4.1:free
+gpt-4.1-mini:free
+gemini-3.6-flash:free
+gemini-3.5-flash-lite:free
+claude-haiku-5-5:free
+mistral-small:free
+glm-5.3-flash:free
+qwen3.8-flash-next:free
+qwen2.5-coder-32b:free
+```
+
+</details>
+
+### Openference (`openference`) — 4 free · not verified
+
+Key required (`OPENFERENCE_API_KEY`). Real per-token pricing is present in the catalog; the standard zero-price classifier is authoritative. **Not verified:** no key was available; counts come from the public `/v1/models` on 2026-12-19. Two of the 4 free models are uncensored, which pi-free has no other provider for.
+
+```text
+DeepSeek-V4.1-Flash-1214-Free
+DeepSeek-V4.1-Flash-1017-Free
+Inkling-2-Mini-Uncensored-Free
+Qwen4-35B-A3B-Uncensored-Free
+```
+
 ## Zero-free providers
 
 These registered providers exposed **no usable free chat model** on 2026-11-15:

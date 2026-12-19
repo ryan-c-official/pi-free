@@ -15,6 +15,8 @@ export const PROVIDER_LLM7 = "llm7";
 export const PROVIDER_DEEPINFRA = "deepinfra";
 export const PROVIDER_SAMBANOVA = "sambanova";
 export const PROVIDER_NOVITA = "novita";
+export const PROVIDER_MISTRAL_VIBE = "mistral-vibe";
+export const PROVIDER_FREEPI = "freepi";
 export const PROVIDER_ROUTEWAY = "routeway";
 export const PROVIDER_OPENGATEWAY = "opengateway";
 export const PROVIDER_TOKENROUTER = "tokenrouter";
@@ -67,6 +69,8 @@ export const BASE_URL_LLM7 = "https://api.llm7.io/v1";
 export const BASE_URL_DEEPINFRA = "https://api.deepinfra.com/v1/openai";
 export const BASE_URL_SAMBANOVA = "https://api.sambanova.ai/v1";
 export const BASE_URL_NOVITA = "https://api.novita.ai/openai/v1";
+export const BASE_URL_MISTRAL_VIBE = "https://api.mistral.ai";
+export const BASE_URL_FREEPI = "https://api.freepi.ai";
 export const BASE_URL_ROUTEWAY = "https://api.routeway.ai/v1";
 export const BASE_URL_OPENGATEWAY = "https://opengateway.gitlawb.com/v1";
 export const BASE_URL_TOKENROUTER = "https://api.tokenrouter.com/v1";
@@ -94,6 +98,12 @@ export const BASE_URL_MERGE = "https://api-gateway.merge.dev/v1/openai";
 export const BASE_URL_COMMANDCODE = "https://api.commandcode.ai/provider/v1";
 /** TrustedRouter OpenAI-compatible attested AI gateway base URL (public catalog, keyed chat). */
 export const BASE_URL_TRUSTEDROUTER = "https://api.trustedrouter.com/v1";
+/** UnoRouter aggregating OpenAI-compatible AI gateway base URL. */
+export const PROVIDER_UNOROUTER = "unorouter";
+export const BASE_URL_UNOROUTER = "https://api.unorouter.com/v1";
+/** Openference OpenAI-compatible gateway (keyed catalog, real pricing). */
+export const PROVIDER_OPENFERENCE = "openference";
+export const BASE_URL_OPENFERENCE = "https://api.openference.com/v1";
 
 // =============================================================================
 // External URLs
