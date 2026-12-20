@@ -1,0 +1,59 @@
+/**
+ * SambaNova Provider Extension
+ *
+ * SambaNova Cloud offers fast inference on custom RDU hardware with an
+ * OpenAI-compatible API. Known for running Llama 3.3 70B faster than
+ * competitors.
+ *
+ * Free tier (no credit card, no payment method):
+ *   - Production models: 20-480 RPM, 400-9600 RPD
+ *   - Preview models: 10-150 RPM, 200-3000 RPD
+ *   - Forever free, no token pricing
+ *
+ * Developer tier (add payment method):
+ *   - Higher rate limits, same models
+ *
+ * Endpoint:
+ *   Chat: https://api.sambanova.ai/v1/chat/completions
+ *
+ * Setup:
+ *   1. Sign up at https://cloud.sambanova.ai/
+ *   2. Get API key from https://cloud.sambanova.ai/apis
+ *   3. Set SAMBANOVA_API_KEY env var (or add to ~/.pi/free.json)
+ *
+ * Usage:
+ *   pi install git:github.com/apmantza/pi-free
+ *   # Set SAMBANOVA_API_KEY env var
+ *   # Models appear in /model selector as "sambanova/Meta-Llama-3.3-70B-Instruct"
+ */
+import { getSambanovaApiKey, getSambanovaShowPaid } from "../../config.js";
+import { BASE_URL_SAMBANOVA, PROVIDER_SAMBANOVA } from "../../constants.js";
+import { createOpenAIAvailabilityProbe } from "../../lib/provider-probe.js";
+import { registerNativeAvailabilityProbe, registerNativeOpenAIProvider, } from "../../lib/native-provider.js";
+import { fetchOpenAICompatibleModels } from "../../lib/util.js";
+import { sambanovaAuth } from "./sambanova-auth.js";
+export default function sambanovaProvider(pi) {
+    const handle = registerNativeOpenAIProvider(pi, {
+        providerId: PROVIDER_SAMBANOVA,
+        name: "SambaNova",
+        baseUrl: BASE_URL_SAMBANOVA,
+        auth: sambanovaAuth,
+        getApiKey: getSambanovaApiKey,
+        getShowPaid: getSambanovaShowPaid,
+        // The shared fetcher stamps pricing provenance per row: a row without
+        // `pricing` stays unknown instead of a $0 free model (defect shape 15).
+        fetchModels: (apiKey, signal, keySource) => fetchOpenAICompatibleModels("sambanova", BASE_URL_SAMBANOVA, apiKey, { maxTokens: 8_192 }, {}, signal, keySource),
+        tosUrl: "https://sambanova.ai/terms",
+    });
+    // Registered keyless too: the probe resolves the key when it runs, so a
+    // /login during the session is honored (#690).
+    registerNativeAvailabilityProbe(pi, {
+        providerId: PROVIDER_SAMBANOVA,
+        label: "SambaNova",
+        getApiKey: getSambanovaApiKey,
+        probe: createOpenAIAvailabilityProbe(PROVIDER_SAMBANOVA, BASE_URL_SAMBANOVA),
+        handle,
+    });
+    return Promise.resolve();
+}
+//# sourceMappingURL=sambanova.js.map
