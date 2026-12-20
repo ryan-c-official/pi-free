@@ -143,11 +143,6 @@ interface PiFreeConfig {
 	deepinfra_show_paid?: boolean;
 	sambanova_show_paid?: boolean;
 	novita_show_paid?: boolean;
-	mistral_vibe_client_id?: string;
-	mistral_vibe_free_models?: string[];
-	mistral_vibe_show_paid?: boolean;
-	freepi_key?: string;
-	freepi_show_paid?: boolean;
 	venice_show_paid?: boolean;
 	infron_show_paid?: boolean;
 	merge_show_paid?: boolean;
@@ -247,8 +242,6 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	deepinfra_show_paid: false,
 	sambanova_show_paid: false,
 	novita_show_paid: false,
-	mistral_vibe_show_paid: false,
-	freepi_show_paid: false,
 	venice_show_paid: false,
 	infron_show_paid: false,
 	merge_show_paid: false,
@@ -766,43 +759,6 @@ export function getSambanovaShowPaid(): boolean {
 
 export function getNovitaShowPaid(): boolean {
 	return resolveBool("NOVITA_SHOW_PAID", loadConfigFile().novita_show_paid);
-}
-
-/** Mistral Vibe OAuth client id (device flow). */
-export function getMistralVibeClientId(): string {
-	return resolve("MISTRAL_VIBE_CLIENT_ID", loadConfigFile().mistral_vibe_client_id) ?? "";
-}
-
-/**
- * Explicit free-model allowlist for the Vibe plan. `null` means "use the
- * built-in table"; an empty list is a real answer (hide every model).
- */
-export function getMistralVibeFreeModels(): string[] | null {
-	const env = process.env["MISTRAL_VIBE_FREE_MODELS"];
-	if (env !== undefined && env.trim() !== "") {
-		return env.split(",").map((s) => s.trim()).filter(Boolean);
-	}
-	const fromFile = loadConfigFile().mistral_vibe_free_models;
-	return fromFile === undefined ? null : fromFile;
-}
-
-export function getMistralVibeShowPaid(): boolean {
-	return resolveBool("MISTRAL_VIBE_SHOW_PAID", loadConfigFile().mistral_vibe_show_paid);
-}
-
-/**
- * FreePI API key. Blank means unset — an empty bearer would suppress the
- * upstream's anonymous free tier instead of enabling it.
- */
-export function getFreepiKey(): string | undefined {
-	const env = process.env["FREEPI_API_KEY"]?.trim();
-	if (env) return env;
-	const fromFile = loadConfigFile().freepi_key?.trim();
-	return fromFile ? fromFile : undefined;
-}
-
-export function getFreepiShowPaid(): boolean {
-	return resolveBool("FREEPI_SHOW_PAID", loadConfigFile().freepi_show_paid);
 }
 
 export function getVeniceShowPaid(): boolean {
