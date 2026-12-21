@@ -53,6 +53,13 @@ export function createNativeApiKeyAuth(options) {
         },
     };
     apiKeyAuthEnvSource.set(apiKey, options.source);
+    // Legacy hosts (OMP) read only `auth.apiKey.getApiKey()` when building their
+    // two-argument registration, so a shared-factory provider carrying no
+    // static seed would register with no key and the host would hide it. The
+    // native Pi surface never calls this (it has `resolve`), so exposing it is
+    // inert there.
+    const legacyHostApiKey = apiKey;
+    legacyHostApiKey.getApiKey = options.getApiKey;
     return { apiKey };
 }
 /**

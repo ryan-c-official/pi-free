@@ -132,4 +132,23 @@ describe("createNativeApiKeyAuth", () => {
 			source: "TEST_API_KEY",
 		});
 	});
+
+	it("exposes getApiKey for legacy hosts that register a model list (#697 shape)", () => {
+		// OMP's two-argument registerProvider requires apiKey/oauth whenever it
+		// receives a non-empty model list, and reads it only from
+		// `auth.apiKey.getApiKey()`. A shared-factory provider with no static
+		// seed (nous) therefore registered without a key and OMP hid it.
+		const auth = createNativeApiKeyAuth({
+			name: "Test key",
+			prompt: "Test key",
+			source: "TEST_API_KEY",
+			getApiKey: () => "ambient-key",
+		});
+		const apiKeyAuth = auth.apiKey;
+		const getApiKey =
+			apiKeyAuth && "getApiKey" in apiKeyAuth && typeof apiKeyAuth.getApiKey === "function"
+				? apiKeyAuth.getApiKey
+				: undefined;
+		expect(getApiKey?.()).toBe("ambient-key");
+	});
 });
