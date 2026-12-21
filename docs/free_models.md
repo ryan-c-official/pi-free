@@ -2,9 +2,9 @@
 
 > **Audit date: 2026-11-15 (2.9.0).** Regenerated from the [2.9.0 live audit](catalog-audit.md#2026-11-15--290-live-audit), run against master `43100f3` through real Pi. Counts are chat models after pi-free's own filters ("free / published"). Each section says how it was verified: **live turn OK** (a tool-calling turn succeeded on 2026-11-15), **not verified** (the catalog was read but no turn could complete, with the reason), or **catalog only** (no key was available; the count comes from the public catalog through pi-free's real fetchers). Provider catalogs change constantly: treat this as a dated snapshot, not a guarantee. Earlier dated audits are kept in [catalog-audit.md](catalog-audit.md).
 
-> **Visibility:** these lists describe what each provider *offers*, not what `/model` shows. A provider stays hidden until you add its key or log in; only Nous Welcome, whose anonymous tier answers chat, appears with no credentials. See [Model visibility](providers.md#model-visibility).
+> **Visibility:** these lists describe what each provider *offers*, not what `/model` shows. A provider stays hidden until you add its key or log in — pi-free has no keyless provider left whose anonymous tier answers chat. See [Model visibility](providers.md#model-visibility).
 
-**Totals:** 115 free-classified models across 17 pi-free providers: 6 with a live tool turn on 2026-11-15 (AMD Token Lab, Xkiro, Cline, Kilo, Requesty, Infron), OpenCode Free confirmed by the maintainer, Nous Welcome verified on 2026-12-07 (anonymous `nous/welcome`), 4 not verified and 5 catalog only. Pi's own OpenRouter (14) and OpenCode Go (3) are listed separately. Nine registered providers expose no usable free model ([Zero-free providers](#zero-free-providers)) and AnyAPI was not covered.
+**Totals:** 115 free-classified models across 17 pi-free providers: 6 with a live tool turn on 2026-11-15 (AMD Token Lab, Xkiro, Cline, Kilo, Requesty, Infron), OpenCode Free confirmed by the maintainer, Nous Portal re-read on 2026-12-21 after upstream retired its anonymous tier (now keyed), 4 not verified and 5 catalog only. Pi's own OpenRouter (14) and OpenCode Go (3) are listed separately. Nine registered providers expose no usable free model ([Zero-free providers](#zero-free-providers)) and AnyAPI was not covered.
 
 ---
 
@@ -79,13 +79,13 @@ Upstream quotas and availability limits apply.
 
 ## Entirely-free providers
 
-### Nous Welcome (`nous`) — 1 / 1 · no key needed
+### Nous Portal (`nous`) — keyed
 
-The anonymous free tier of Nous Portal, visible without a key or login. pi-free mints an anonymous credential on the first request and serves exactly one zero-cost model, `nous/welcome`. Requests are rate-limited per anonymous credential (90/min, 3,780/h, plus a fairshare token bucket); when the portal requires a browser check (HTTP 428), pi-free surfaces the same-origin challenge link, polls for clearance, and retries the exchange once (bounded at 120 seconds).
+Nous Portal is a keyed gateway, not a free-tier tier any more. The retired anonymous welcome tier is refused upstream (`403 welcome-api is only intended for fresh Hermes Agent installs`), and an anonymous portal JWT is rejected by the paid host (`400 Anonymous accounts must use …`). With a key from [portal.nousresearch.com/api-keys](https://portal.nousresearch.com/api-keys) (`NOUS_API_KEY` or `nous_api_key`), the catalog publishes real per-token pricing and the standard classifier decides the free view; the default free view therefore carries whatever Portal zero-prices (one row, `upstage/solar-mini-4-5:free`, on the 2026-12-21 catalog read).
 
 | Model | Context | Conditions |
 | --- | --- | --- |
-| `nous/welcome` | 1M (65,536 max output) | Anonymous tier; $0 cost; reasoning efforts low/high/max |
+| `upstage/solar-mini-4-5:free` | 524K (131K max output) | Portal key; $0 priced by Portal; free plan rate limits |
 
 ### AMD Token Lab (`amd-tokenlab`) — 7 / 7 · live turn OK
 

@@ -574,6 +574,37 @@ export function isPiAiNotFoundError(error) {
     return false;
 }
 /**
+ * True when a pi-ai entry resolved but a package it imports internally could
+ * not. Node's message names the missing dep and the importing file; Bun's
+ * ResolveMessage uses "Cannot find module 'dep' from '.../pi-ai/dist/...'".
+ *
+ * OMP (and any host whose loader resolves bare specifiers only from its own
+ * tree) hits this with a perfectly installed pi-ai: `dist/compat.js` imports
+ * `partial-json`, `openai`, `typebox`, … and none of them resolve from the
+ * extension's copy. The disk fallback cannot help — it loads the same copy —
+ * so this failure is the one case where the self-contained vendored bundle is
+ * the correct recovery (#502 shape, now reachable without a Bun-compiled host).
+ */
+export function isPiAiTransitiveDepError(error) {
+    if (typeof error !== "object" || error === null)
+        return false;
+    const code = error.code;
+    if (code !== "ERR_MODULE_NOT_FOUND")
+        return false;
+    const message = String(error.message);
+    const missing = /Cannot find (?:package|module) '([^']+)'/.exec(message);
+    if (!missing || missing[1] === undefined)
+        return false;
+    // pi-ai itself missing is the existing fast-path miss, not a transitive dep.
+    if (/^@earendil-works\/pi-ai(?:\/|$)/.test(missing[1]))
+        return false;
+    // Node prints the importer unquoted (`imported from /a/b.js`); Bun quotes
+    // it and uses `from '…'`.
+    const importer = /imported from '?([^'\s]+)'?/.exec(message)?.[1] ??
+        /from '([^']+)'/.exec(message)?.[1];
+    return importer !== undefined && /[\\/]pi-ai[\\/]/.test(importer);
+}
+/**
  * Records a cold-path load outcome and logs it through the `pi-ai-loader`
  * namespace — the observability seam this loader already owns. Log volume is
  * bound to the event ring's dedupe: a stream loop that keeps re-entering the
@@ -639,8 +670,30 @@ export async function loadPiAiEntry(entry) {
         if (root !== undefined) {
             const entryFile = resolvePiAiEntryFile(root, entry);
             if (entryFile) {
-                reportResolutionEvent({ entry, code, fastPathRoot: failedFastPath }, "on-disk", root, entryFile);
-                return (await import(__rewriteRelativeImportExtension(pathToFileURL(entryFile).href)));
+                try {
+                    const loaded = (await import(__rewriteRelativeImportExtension(pathToFileURL(entryFile).href)));
+                    reportResolutionEvent({ entry, code, fastPathRoot: failedFastPath }, "on-disk", root, entryFile);
+                    return loaded;
+                }
+                catch (onDiskError) {
+                    // The copy exists and serves the entry but its own bare
+                    // imports (partial-json, openai, …) do not resolve from the
+                    // host's loader. Re-importing the same copy cannot help; only
+                    // the self-contained vendored bundle can. Any other error is
+                    // pi-ai's own breakage and must surface unchanged.
+                    if (!isPiAiTransitiveDepError(onDiskError))
+                        throw onDiskError;
+                    const vendoredFallback = resolveVendoredPiAiEntryFile(entry);
+                    if (vendoredFallback) {
+                        reportResolutionEvent({
+                            entry,
+                            code: onDiskError.code ?? code,
+                            fastPathRoot: failedFastPath,
+                        }, "vendored", null, vendoredFallback);
+                        return (await import(__rewriteRelativeImportExtension(pathToFileURL(vendoredFallback).href)));
+                    }
+                    throw onDiskError;
+                }
             }
         }
         // Last resort: the self-contained vendored bundle — the ONLY working

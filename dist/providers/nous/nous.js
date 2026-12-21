@@ -1,37 +1,41 @@
 /**
- * Nous "Welcome" provider extension.
+ * Nous Portal native provider.
  *
- * Keyless anonymous tier: mints a temporary anonymous credential and serves
- * exactly one free model, `nous/welcome` (1M context, 65,536 max output).
- * No user API key or config is required; the anonymous token is persisted
- * under ~/.pi/nous-anon.json (0600) after minting.
+ * Nous Portal (`https://inference-api.nousresearch.com/v1`, keyed at
+ * https://portal.nousresearch.com/api-keys) is an OpenAI-compatible gateway
+ * serving an OpenRouter-shaped catalog of ~420 chat models from many labs.
+ * Pricing is published inline per token, so the standard Route A classifier
+ * exposes the zero-cost rows (`upstage/solar-mini-4-5:free` at the time of
+ * writing) in the default free view and `/toggle-nous` reveals the rest.
+ *
+ * The retired anonymous welcome tier is no longer reachable: `welcome-api`
+ * answers `403 welcome-api is only intended for fresh Hermes Agent installs`
+ * for every non-Hermes install, and an anonymous portal JWT is refused by the
+ * paid host with `400 Anonymous accounts must use …`. A key is therefore
+ * required, and auth resolves undefined without one so Pi hides the provider
+ * (#697).
+ *
+ * Setup:
+ *   NOUS_API_KEY=...
+ *   # or add nous_api_key to ~/.pi/free.json
  */
-import { PROVIDER_NOUS } from "../../constants.js";
-import { registerNativeProvider, registerNativeProviderRefresh, registerNativeProviderToggle, } from "../../lib/native-provider.js";
-import { registerWithGlobalToggle } from "../../lib/registry.js";
-import { safeNotify } from "../../lib/stale-ctx.js";
-import { formatNousChallengeNotice, setNousChallengePresenter, } from "./nous-auth.js";
-import { createNousProvider } from "./nous-provider.js";
-export default async function nousProvider(pi) {
-    const { provider, stored } = createNousProvider();
-    pi.on("session_start", (_event, ctx) => {
-        setNousChallengePresenter((challenge) => {
-            safeNotify(ctx, formatNousChallengeNotice(challenge), "warning");
-        });
-    });
-    registerNativeProvider(pi, provider);
-    const reRegister = () => {
-        registerNativeProvider(pi, provider);
-    };
-    registerWithGlobalToggle(PROVIDER_NOUS, stored, reRegister, false, {
-        native: true,
-        invalidate: reRegister,
-    });
-    registerNativeProviderToggle(pi, {
-        providerId: PROVIDER_NOUS,
-        stored,
-        reRegister,
-    });
-    registerNativeProviderRefresh(pi, PROVIDER_NOUS);
+import { getNousApiKey, getNousShowPaid } from "../../config.js";
+import { BASE_URL_NOUS, PROVIDER_NOUS } from "../../constants.js";
+import { registerNativeOpenAIProvider, } from "../../lib/native-provider.js";
+import { nousAuth } from "./nous-auth.js";
+import { fetchNousModels } from "./nous-models.js";
+/** Everything Pi registers for Nous Portal; tests drive the same object. */
+export const nousProviderOptions = {
+    providerId: PROVIDER_NOUS,
+    name: "Nous Portal",
+    baseUrl: BASE_URL_NOUS,
+    auth: nousAuth,
+    getApiKey: getNousApiKey,
+    getShowPaid: getNousShowPaid,
+    fetchModels: (apiKey, signal) => fetchNousModels(apiKey, signal),
+};
+export default function nousProvider(pi) {
+    registerNativeOpenAIProvider(pi, nousProviderOptions);
+    return Promise.resolve();
 }
 //# sourceMappingURL=nous.js.map

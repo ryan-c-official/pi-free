@@ -5,9 +5,10 @@
  * returns undefined the catalog never fetches and /model stays clean.
  * Providers whose catalogs are unusable without a key must therefore
  * resolve undefined when no credential is configured — a visible-but-
- * unchattable catalog is clutter, not discovery. Only a provider whose
- * models work without a key (nous) resolves keyless; cline and fastrouter
- * serve public catalogs but chat needs a credential (#697).
+ * unchattable catalog is clutter, not discovery. `nous` used to be the one
+ * keyless exception; upstream retired its anonymous welcome tier, so it now
+ * resolves undefined like the rest. Cline and fastrouter serve public
+ * catalogs but chat needs a credential (#697).
  */
 
 import { describe, expect, it, vi } from "vitest";
@@ -27,6 +28,7 @@ vi.mock("../config.ts", () => ({
 	getKiloApiKey: () => undefined,
 	getRequestyApiKey: () => undefined,
 	getZenmuxApiKey: () => undefined,
+	getNousApiKey: () => undefined,
 	getClineApiKey: () => undefined,
 	getFastrouterApiKey: () => undefined,
 	getTrustedrouterApiKey: () => undefined,
@@ -80,6 +82,7 @@ describe("shared-factory providers hide without a key (#530)", () => {
 		["opengateway", opengatewayAuth],
 		["fastrouter", fastrouterAuth],
 		["trustedrouter", trustedrouterAuth],
+		["nous", nousAuth],
 	])("%s resolves undefined without a key", async (_name, auth) => {
 		expect(await auth.apiKey?.resolve(resolveInput())).toBeUndefined();
 	});
@@ -93,16 +96,6 @@ describe("custom-resolver providers hide without a key (#530)", () => {
 		["cline", { apiKey: clineApiKeyAuth }],
 	])("%s resolves undefined without a key", async (_name, auth) => {
 		expect(await auth.apiKey?.resolve(resolveInput())).toBeUndefined();
-	});
-});
-
-describe("keyless allowlist still resolves (nous)", () => {
-	it("nous resolves keyless auth for its anonymous tier", async () => {
-		const result = await nousAuth.apiKey?.resolve(resolveInput());
-		expect(result).toBeDefined();
-		expect(result?.auth).toBeDefined();
-		// No apiKey.check: a check would hide the anonymous catalog.
-		expect(nousAuth.apiKey).not.toHaveProperty("check");
 	});
 });
 

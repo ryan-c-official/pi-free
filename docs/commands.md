@@ -43,7 +43,7 @@ To remove a provider from the model picker entirely, run `/hide-provider <provid
 | `/toggle-kilo` | Kilo | Native |
 | `/toggle-cline` | Cline | Native |
 | `/toggle-ollama-cloud` | Ollama Cloud | Native |
-| `/toggle-nous` | Nous Welcome | Native |
+| `/toggle-nous` | Nous Portal | Native |
 | `/toggle-zenmux` | ZenMux | Native |
 | `/toggle-deepinfra` | DeepInfra | Native |
 | `/toggle-sambanova` | SambaNova | Native |

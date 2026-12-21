@@ -74,23 +74,21 @@ async function showProvidersPage(
 					},
 				} satisfies DetailField,
 			];
-			if (!m.keyless) {
-				fields.push({
-					label: "API Key",
-					value: hasKey ? "set (masked)" : "not set",
-					action: "api_key",
-					editor: {
-						kind: "text" as const,
-						value: "",
-						placeholder: "paste key — stored in ~/.pi/free.json",
-					},
-				} satisfies DetailField);
-			}
+			fields.push({
+				label: "API Key",
+				value: hasKey ? "set (masked)" : "not set",
+				action: "api_key",
+				editor: {
+					kind: "text" as const,
+					value: "",
+					placeholder: "paste key — stored in ~/.pi/free.json",
+				},
+			} satisfies DetailField);
 			return {
 				value: m.id,
 				label: providerLabel(m.id),
 				suffix: view,
-				tag: m.keyless ? "🆓" : hasKey ? "🔑" : "",
+				tag: hasKey ? "🔑" : "",
 				details: [
 					{
 						title: "Settings",

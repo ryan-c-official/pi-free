@@ -1,14 +1,18 @@
 /**
- * #697: with no credential anywhere, the only pi-free provider that shows
- * models is one whose models work without a key (nous).
+ * #697: with no credential anywhere, no pi-free provider shows models.
  *
  * Recurrence this prevents (live, 2026-11-15, `pi --mode rpc` over an empty
  * agent dir and a fresh HOME, no keys): `get_available_models` listed
- * cline (18) and fastrouter (6) beside the keyless Nous model, and a turn on either
- * failed "No API key for provider". Both resolved auth without a credential
- * (cline returned an empty `auth`, fastrouter the same plus
+ * cline (18) and fastrouter (6) beside the then-keyless Nous model, and a
+ * turn on either failed "No API key for provider". Both resolved auth without
+ * a credential (cline returned an empty `auth`, fastrouter the same plus
  * `allowUnauthenticated`) so Pi treated them as available and fetched their
  * public catalogs.
+ *
+ * Nous is no longer the exception: upstream refuses its anonymous welcome
+ * tier for every non-Hermes install (`403 welcome-api is only intended for
+ * fresh Hermes Agent installs`) and its paid host rejects anonymous JWTs, so
+ * `nous` is keyed like the rest and this assertion is now "nothing shows".
  *
  * Drives Pi's real loader, ModelRuntime, credential store, models store and
  * refresh dispatcher with the whole pi-free extension. Only the host network
@@ -184,15 +188,16 @@ async function providerCounts(
 	return counts;
 }
 
-it("with no credential, only nous shows models after a full network refresh", async () => {
+it("with no credential, no pi-free provider shows models after a full network refresh", async () => {
 	const agentDir = pinHome();
 	stubNetwork();
 	const runtime = await boot(agentDir);
 	await settledRefresh(runtime);
 
-	const counts = await providerCounts(runtime);
-	expect(Object.keys(counts).sort()).toEqual(["nous"]);
-	expect(counts.nous).toBeGreaterThan(0);
+	// Keyless resolution ended with the retired Nous welcome tier: a visible
+	// catalog whose every turn fails with "No API key for provider" is
+	// clutter, not discovery (#697).
+	expect(await providerCounts(runtime)).toEqual({});
 }, 60_000);
 
 it("a logged-in Cline and a keyed FastRouter publish, and hide again once the credentials are gone", async () => {
@@ -223,5 +228,5 @@ it("a logged-in Cline and a keyed FastRouter publish, and hide again once the cr
 	writeFileSync(resolve(agentDir, "auth.json"), "{}");
 	const loggedOut = await boot(agentDir);
 	await settledRefresh(loggedOut);
-	expect(Object.keys(await providerCounts(loggedOut)).sort()).toEqual(["nous"]);
+	expect(await providerCounts(loggedOut)).toEqual({});
 }, 60_000);

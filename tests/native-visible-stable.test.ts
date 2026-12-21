@@ -155,41 +155,10 @@ async function transitions(runtime: ModelRuntime, providerId: string) {
 	await new Promise((r) => setTimeout(r, 50));
 }
 
-it("nous keeps its free model visible through every startup transition, in a fresh and a restored session", async () => {
-	const agentDir = pinHome();
-	vi.resetModules();
-	const { default: nous } = await import("../providers/nous/nous.ts");
-
-	// Session 1: empty store, refreshes persist the free-view subset.
-	let runtime: ModelRuntime | undefined;
-	const first = await sampleWhile(
-		() => runtime,
-		"nous",
-		async () => {
-			runtime = await boot(agentDir, nous);
-			await transitions(runtime, "nous");
-		},
-	);
-	// Session 2: same store — the offline restore now carries the subset.
-	vi.resetModules();
-	const { default: nousAgain } = await import("../providers/nous/nous.ts");
-	let runtime2: ModelRuntime | undefined;
-	const second = await sampleWhile(
-		() => runtime2,
-		"nous",
-		async () => {
-			runtime2 = await boot(agentDir, nousAgain);
-			await transitions(runtime2, "nous");
-		},
-	);
-
-	// Once visible, never anything but the free model: no empty gap
-	// (restored session), no paid flash (either session).
-	expect({ first, second }).toEqual({
-		first: ["nous/welcome"],
-		second: ["nous/welcome"],
-	});
-});
+// The former "nous keeps its free model visible" case drove a bespoke
+// static-catalog provider. Nous Portal now registers through the shared
+// native OpenAI factory below (and is keyed, so it never appears logged
+// out), which is the path that next test pins through the same transitions.
 
 function cfg(id: string, input: number): ProviderModelConfig {
 	return {

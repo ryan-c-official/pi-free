@@ -56,7 +56,7 @@ Example file:
 }
 ```
 
-Nous Welcome needs no API key. Its anonymous credential is minted on the first request and stored in `~/.pi/nous-anon.json` with mode `0600`.
+Nous Portal needs an API key from [portal.nousresearch.com/api-keys](https://portal.nousresearch.com/api-keys): set `NOUS_API_KEY` or `nous_api_key`. Its retired anonymous tier is no longer reachable.
 
 Pi's built-in OpenRouter and OpenCode providers use Pi's auth handling; their environment variables are `OPENROUTER_API_KEY` and `OPENCODE_API_KEY`. pi-free has no API-key fields for either. OpenRouter's free view follows the same view rules as every pi-free provider (below): `/toggle-openrouter` records `"model_view_overrides": {"openrouter": ...}`, and a 2.8.x `openrouter_show_paid: true` or `OPENROUTER_SHOW_PAID=true` still means "all". Older `opencode_go_show_paid` entries are ignored and can be deleted. The same holds for `qoder_*` keys and a `qoder` entry in `model_view_overrides` left from before Qoder's removal ([#689](https://github.com/apmantza/pi-free/issues/689)).
 

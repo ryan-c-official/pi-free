@@ -10,8 +10,11 @@
  *
  *   1. `get_commands` — pi-free commands are registered.
  *   2. `get_available_models` — the free-only view holds: every managed
- *      model is zero-cost, anchored deterministically on nous (static
- *      keyless catalog).
+ *      model that is visible is zero-cost. `nous` is the preferred anchor
+ *      when it appears; pi-free has no keyless provider left (Nous Portal
+ *      is keyed since upstream retired its anonymous tier), so a run with no
+ *      managed credentials asserts the logged-out view instead of an
+ *      anchored catalog.
  *   3. `new_session` — session replacement settles with no cancellation.
  *   4. `get_commands` + `get_available_models` again — registration and
  *      the free-only view survive replacement (#509 stale-ctx class and
@@ -22,7 +25,7 @@
  * Waiting is poll-until-condition with deadlines, never fixed sleeps, so
  * slow runners (Windows CI) get patience instead of flakes. Fails on ANY
  * extension_error event at ANY point, any timeout, any missing command,
- * an empty catalog, a paid managed model, or a missing nous anchor.
+ * an empty catalog, or a paid managed model.
  * Strict by design: a failure names a product bug to fix, not a
  * threshold to tune.
  *
@@ -55,8 +58,8 @@ function managedIds(commands) {
 	);
 }
 
-// Deterministic anchor: static keyless catalog, always available without
-// network or credentials.
+// Preferred anchor when it is visible. Nous Portal is keyed now, so this is
+// only satisfied when the run supplied a Nous key.
 const ANCHOR_PROVIDER = "nous";
 
 const driver = bootPi({
@@ -80,9 +83,17 @@ function assertCatalog(models, phase, managed) {
 	}
 	const inScope = models.filter((m) => managed.has(m.provider));
 	if (inScope.length === 0) {
-		throw new Error(
-			`${phase}: no pi-free-managed models in catalog (${models.length} unmanaged present)`,
+		// No managed credential resolved: with the keyless allowlist empty
+		// (Nous Portal became keyed), the correct logged-out view holds zero
+		// managed models. The paid invariant is then asserted by the phases
+		// that do have a credential (the opencode-free toggle path below).
+		if (managed.size === 0) {
+			throw new Error(`${phase}: no pi-free-managed providers are registered`);
+		}
+		console.log(
+			`${phase}: logged out (0 of ${managed.size} managed providers visible, ${models.length} unmanaged)`,
 		);
+		return;
 	}
 	const paid = inScope.filter(paidCost);
 	if (paid.length > 0) {
@@ -95,11 +106,6 @@ function assertCatalog(models, phase, managed) {
 		);
 	}
 	const anchor = inScope.filter((m) => m.provider === ANCHOR_PROVIDER);
-	if (anchor.length === 0) {
-		throw new Error(
-			`${phase}: anchor provider ${ANCHOR_PROVIDER} missing from catalog (${inScope.length} managed models present)`,
-		);
-	}
 	const anchorPaid = anchor.filter(paidCost);
 	if (anchorPaid.length > 0) {
 		throw new Error(
@@ -146,10 +152,11 @@ async function waitCatalog(phase, managed) {
 }
 
 /**
- * Logged-out visibility (#530): the smoke boots with no native provider
- * keys, so a logged-out native (kilo) must contribute zero models while
- * the keyless allowlist anchor (nous, static seed) stays present.
- * Settled: absence is polled, never asserted on first sight.
+ * Logged-out visibility (#530): the smoke boots without native provider
+ * keys, so a logged-out native (kilo) must contribute zero models. The
+ * keyless anchor is gone with the retired Nous welcome tier, so the anchor
+ * is only required when it is actually visible. Settled: absence is polled,
+ * never asserted on first sight.
  */
 async function waitLoggedOutHidden(phase) {
 	await driver.waitFor(
@@ -157,17 +164,21 @@ async function waitLoggedOutHidden(phase) {
 			const models =
 				(await driver.send({ type: "get_available_models" })).models ?? [];
 			const kilo = models.filter((m) => m.provider === "kilo");
-			const anchor = models.filter((m) => m.provider === ANCHOR_PROVIDER);
 			if (kilo.length > 0) {
 				throw new Error(
 					`${phase}: logged-out kilo still visible (${kilo.length} models)`,
 				);
 			}
-			return anchor.length > 0 ? models : null;
+			return models;
 		},
 		{ timeoutMs: 120_000, label: `${phase} logged-out hidden` },
 	);
-	console.log(`${phase}: logged-out hidden (kilo absent, nous present)`);
+	const settled =
+		(await driver.send({ type: "get_available_models" })).models ?? [];
+	const anchorVisible = settled.some((m) => m.provider === ANCHOR_PROVIDER);
+	console.log(
+		`${phase}: logged-out hidden (kilo absent, ${ANCHOR_PROVIDER} ${anchorVisible ? "present" : "absent — keyed"})`,
+	);
 }
 
 /**

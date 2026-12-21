@@ -188,10 +188,10 @@ export function createAutoFallback() {
             // a throw the same as "no auth" and skip the candidate.
             let hasAuth = true;
             if (registry?.hasConfiguredAuth) {
-                // Preferred: strict "configured credential" check. Anonymous
-                // public-catalog providers (truthy keyless auth) fail this,
-                // which is the point — switching to an unconfigured provider
-                // just produces a 401 on the next turn.
+                // Preferred: strict "configured credential" check. Public-catalog
+                // providers without a credential fail this, which is the point —
+                // switching to an unconfigured provider just produces a 401 on
+                // the next turn.
                 hasAuth = registry.hasConfiguredAuth(newModel);
             }
             else if (registry?.getProviderAuth) {

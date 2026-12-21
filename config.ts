@@ -112,6 +112,7 @@ interface PiFreeConfig {
 	zenmux_api_key?: string;
 
 	deepinfra_api_key?: string;
+	nous_api_key?: string;
 	sambanova_api_key?: string;
 	novita_api_key?: string;
 	venice_api_key?: string;
@@ -210,6 +211,7 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	zenmux_api_key: "",
 
 	deepinfra_api_key: "",
+	nous_api_key: "",
 	sambanova_api_key: "",
 	novita_api_key: "",
 	venice_api_key: "",
@@ -472,20 +474,13 @@ export interface ProviderMeta {
 	prefix: string;
 	/** Typed accessor returning the show_paid value from PiFreeConfig */
 	showPaidKey: keyof PiFreeConfig;
-	/** Provider works without a user API key (anonymous tier). */
-	keyless?: boolean;
 }
 
 export const PROVIDER_META: readonly ProviderMeta[] = [
 	{ id: PROVIDER_KILO, prefix: "KILO", showPaidKey: "kilo_show_paid" },
 	{ id: PROVIDER_CLINE, prefix: "CLINE", showPaidKey: "cline_show_paid" },
 	{ id: PROVIDER_ZENMUX, prefix: "ZENMUX", showPaidKey: "zenmux_show_paid" },
-	{
-		id: PROVIDER_NOUS,
-		prefix: "NOUS",
-		showPaidKey: "nous_show_paid",
-		keyless: true,
-	},
+	{ id: PROVIDER_NOUS, prefix: "NOUS", showPaidKey: "nous_show_paid" },
 	{
 		id: PROVIDER_DEEPINFRA,
 		prefix: "DEEPINFRA",
@@ -899,6 +894,11 @@ export function getZenmuxApiKey(): string | undefined {
 	return resolve("ZENMUX_API_KEY", loadConfigFile().zenmux_api_key);
 }
 
+/** Nous Portal API key (https://portal.nousresearch.com/api-keys). */
+export function getNousApiKey(): string | undefined {
+	return resolve("NOUS_API_KEY", loadConfigFile().nous_api_key);
+}
+
 export function getDeepinfraApiKey(): string | undefined {
 	return resolve("DEEPINFRA_TOKEN", loadConfigFile().deepinfra_api_key);
 }
@@ -1006,6 +1006,10 @@ export function getTrustedrouterShowPaid(): boolean {
 		"TRUSTEDROUTER_SHOW_PAID",
 		loadConfigFile().trustedrouter_show_paid,
 	);
+}
+
+export function getNousShowPaid(): boolean {
+	return resolveBool("NOUS_SHOW_PAID", loadConfigFile().nous_show_paid);
 }
 export function getUnoRouterApiKey(): string | undefined {
 	return resolve("UNOROUTER_API_KEY", loadConfigFile().unorouter_api_key);

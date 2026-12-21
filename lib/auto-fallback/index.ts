@@ -89,9 +89,9 @@ interface ModelIdentity {
 interface ModelRegistryLike {
 	getAll?: () => ModelIdentity[];
 	/**
-	 * Provider-level auth check. NOTE: this resolves truthy for a provider
-	 * whose auth resolves keyless (nous per AGENTS.md), so it answers "would
-	 * setModel succeed" but NOT "is a credential configured". Prefer
+	 * Provider-level auth check. NOTE: on hosts that return a permissive
+	 * value (an anonymous catalog, or a placeholder credential), this answers
+	 * "would setModel succeed" but NOT "is a credential configured". Prefer
 	 * {@link hasConfiguredAuth} when present.
 	 */
 	getProviderAuth?(provider: string): Promise<unknown>;
@@ -306,10 +306,10 @@ export function createAutoFallback(): AutoFallbackHandle {
 			// a throw the same as "no auth" and skip the candidate.
 			let hasAuth = true;
 			if (registry?.hasConfiguredAuth) {
-				// Preferred: strict "configured credential" check. Anonymous
-				// public-catalog providers (truthy keyless auth) fail this,
-				// which is the point — switching to an unconfigured provider
-				// just produces a 401 on the next turn.
+				// Preferred: strict "configured credential" check. Public-catalog
+				// providers without a credential fail this, which is the point —
+				// switching to an unconfigured provider just produces a 401 on
+				// the next turn.
 				hasAuth = registry.hasConfiguredAuth(newModel);
 			} else if (registry?.getProviderAuth) {
 				// Degrade gracefully on registries without hasConfiguredAuth:

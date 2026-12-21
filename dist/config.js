@@ -38,6 +38,7 @@ const CONFIG_TEMPLATE = {
     ollama_api_key: "",
     zenmux_api_key: "",
     deepinfra_api_key: "",
+    nous_api_key: "",
     sambanova_api_key: "",
     novita_api_key: "",
     venice_api_key: "",
@@ -272,12 +273,7 @@ export const PROVIDER_META = [
     { id: PROVIDER_KILO, prefix: "KILO", showPaidKey: "kilo_show_paid" },
     { id: PROVIDER_CLINE, prefix: "CLINE", showPaidKey: "cline_show_paid" },
     { id: PROVIDER_ZENMUX, prefix: "ZENMUX", showPaidKey: "zenmux_show_paid" },
-    {
-        id: PROVIDER_NOUS,
-        prefix: "NOUS",
-        showPaidKey: "nous_show_paid",
-        keyless: true,
-    },
+    { id: PROVIDER_NOUS, prefix: "NOUS", showPaidKey: "nous_show_paid" },
     {
         id: PROVIDER_DEEPINFRA,
         prefix: "DEEPINFRA",
@@ -597,6 +593,10 @@ export function getNvidiaApiKey() {
 export function getZenmuxApiKey() {
     return resolve("ZENMUX_API_KEY", loadConfigFile().zenmux_api_key);
 }
+/** Nous Portal API key (https://portal.nousresearch.com/api-keys). */
+export function getNousApiKey() {
+    return resolve("NOUS_API_KEY", loadConfigFile().nous_api_key);
+}
 export function getDeepinfraApiKey() {
     return resolve("DEEPINFRA_TOKEN", loadConfigFile().deepinfra_api_key);
 }
@@ -671,6 +671,9 @@ export function getTrustedrouterApiKey() {
 }
 export function getTrustedrouterShowPaid() {
     return resolveBool("TRUSTEDROUTER_SHOW_PAID", loadConfigFile().trustedrouter_show_paid);
+}
+export function getNousShowPaid() {
+    return resolveBool("NOUS_SHOW_PAID", loadConfigFile().nous_show_paid);
 }
 export function getUnoRouterApiKey() {
     return resolve("UNOROUTER_API_KEY", loadConfigFile().unorouter_api_key);

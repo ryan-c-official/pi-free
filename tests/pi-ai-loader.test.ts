@@ -6,6 +6,7 @@ import {
 	describePiAiResolution,
 	findPackageInNodeModules,
 	isPiAiNotFoundError,
+	isPiAiTransitiveDepError,
 	piAiRootDefinesEntry,
 	resolvePiAiEntryFile,
 	resolvePiAiPackageRoot,
@@ -684,6 +685,61 @@ describe("isPiAiNotFoundError", () => {
 				),
 			),
 		).toBe(false);
+	});
+});
+
+describe("isPiAiTransitiveDepError", () => {
+	function moduleNotFound(message: string) {
+		const error = new Error(message) as NodeJS.ErrnoException;
+		error.code = "ERR_MODULE_NOT_FOUND";
+		return error;
+	}
+
+	it("matches Node's missing-transitive-dep message inside pi-ai", () => {
+		// The reported OMP failure: a complete pi-ai whose own bare import of
+		// partial-json does not resolve from the host's loader.
+		expect(
+			isPiAiTransitiveDepError(
+				moduleNotFound(
+					"Cannot find package 'partial-json' imported from /home/u/.omp/plugins/node_modules/@earendil-works/pi-ai/dist/utils/json-parse.js",
+				),
+			),
+		).toBe(true);
+	});
+
+	it("matches Bun's ResolveMessage phrasing (from '…' instead of imported from)", () => {
+		expect(
+			isPiAiTransitiveDepError(
+				moduleNotFound(
+					"Cannot find module 'openai' from '/x/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js'",
+				),
+			),
+		).toBe(true);
+	});
+
+	it("rejects pi-ai itself being missing", () => {
+		expect(
+			isPiAiTransitiveDepError(
+				moduleNotFound(
+					"Cannot find package '@earendil-works/pi-ai' imported from /x/lazy-compat.js",
+				),
+			),
+		).toBe(false);
+	});
+
+	it("rejects a missing dep of some other package", () => {
+		expect(
+			isPiAiTransitiveDepError(
+				moduleNotFound(
+					"Cannot find package 'partial-json' imported from /x/node_modules/some-other-package/index.js",
+				),
+			),
+		).toBe(false);
+	});
+
+	it("rejects non-resolution errors", () => {
+		expect(isPiAiTransitiveDepError(new SyntaxError("x"))).toBe(false);
+		expect(isPiAiTransitiveDepError(undefined)).toBe(false);
 	});
 });
 

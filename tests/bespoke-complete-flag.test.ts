@@ -3,11 +3,11 @@
  *
  * `stored.complete` ("stored.all is the whole catalog, not a restored
  * subset") was written only by the shared factory's own callbacks, so the
- * bespoke providers (cline, kilo, nous, ollama, zenmux) never
- * set it and their toggle always under-reported ("restored ... full
- * catalog not yet fetched"). Drives nous's real refreshModels — its fetch
- * is purely local, no network or credential — and observes the shared
- * `stored` record through the provider handle.
+ * bespoke providers (cline, kilo, ollama, zenmux) never set it and their
+ * toggle always under-reported ("restored ... full catalog not yet
+ * fetched"). Drives ZenMux's real refreshModels and observes the shared
+ * `stored` record through the provider handle. Nous Portal now uses the
+ * shared native OpenAI factory, whose callbacks already write the flag.
  */
 
 import { describe, expect, it } from "vitest";
@@ -15,7 +15,7 @@ import type {
 	ModelsPublication,
 	RefreshModelsContext,
 } from "@earendil-works/pi-ai/compat";
-import { createNousProvider } from "../providers/nous/nous-provider.ts";
+import { createZenmuxProvider } from "../providers/zenmux/zenmux-provider.ts";
 
 /**
  * Minimal production-faithful refresh context: Pi's generation-checked
@@ -34,28 +34,28 @@ function refreshContext(): RefreshModelsContext {
 
 describe("bespoke stored.complete (#609)", () => {
 	it("marks the catalog complete after a successful fetch", async () => {
-		const { provider, stored } = createNousProvider();
+		const { provider, stored } = createZenmuxProvider();
 		await provider.refreshModels?.(refreshContext());
 		expect(stored.all.length).toBeGreaterThan(0);
-		// Pre-fix this is undefined: nous's callbacks assign stored.all/free
+		// Pre-fix this is undefined: the bespoke callbacks assign stored.all/free
 		// but nothing ever sets the complete flag.
 		expect(stored.complete).toBe(true);
 	});
 
 	it("marks a restored-only catalog incomplete", async () => {
-		const { provider, stored } = createNousProvider();
+		const { provider, stored } = createZenmuxProvider();
 		const restored = [
 			{
-				id: "nous/welcome",
-				name: "Nous: Welcome",
-				provider: "nous",
+				id: "vendor/restored-probe",
+				name: "Restored Probe",
+				provider: "zenmux",
 				api: "openai-completions",
-				baseUrl: "https://welcome-api.nousresearch.com/v1",
+				baseUrl: "https://zenmux.ai/api/v1",
 				reasoning: true,
 				input: ["text" as const],
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-				contextWindow: 1_000_000,
-				maxTokens: 65_536,
+				contextWindow: 128_000,
+				maxTokens: 8_192,
 			},
 		];
 		await provider.refreshModels?.({
