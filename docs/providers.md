@@ -254,6 +254,43 @@ export XKIRO_API_KEY="sk-xt-..."
 
 Or set `xkiro_api_key`. Toggle with `/toggle-xkiro`. Free follows the catalog's `access_tier`; on 2026-11-15 the free tier was the Cohere and Mistral families, `sensenova/sensenova-6.8-flash-lite` and `stealth/big-pickle` (full list in [free_models.md](free_models.md)). Only models whose `capabilities.tools` is true are listed, and each model's thinking levels map to the `reasoning_efforts.levels` it declares; a reasoning model that declares none sends no effort. Note the gateway can paywall individual models per key/plan server-side, so paid entries may refuse chat without a funded plan.
 
+### UnoRouter
+
+UnoRouter is an OpenAI-compatible aggregating gateway with 72 free text models at zero price. Free models carry a `:free` id suffix — there is no pricing block in the catalog, so the free verdict is determined solely by the id. Set a key (required; the gateway returns 401 without one):
+
+```bash
+export UNOROUTER_API_KEY="..."
+```
+
+Or set `unorouter_api_key` in `~/.pi/free.json`. Toggle with `/toggle-unorouter`.
+
+**Catalog notes:** UnoRouter's `/v1/models` rows carry `context_length` and `max_output_tokens` but no `pricing`, no `capabilities`, and a universal placeholder `created` timestamp (`1626777600`). Free classification is by `:free` id suffix only. Non-chat rows (image generators, embeddings, TTS, speech) are dropped by id-pattern since no modality field exists. Tool support is assumed for all listed models (not detectable from the catalog).
+
+The free set includes frontier-class names at zero price (`gpt-6:free`, `claude-haiku-5-5:free`, `gemini-3.6-flash:free`). Whether these actually serve tokens in perpetuity or are promotional is not determinable from the catalog; treat the free view as a dated snapshot rather than a guarantee.
+
+---
+
+### Openference
+
+Openference is a small OpenAI-compatible gateway with 4 zero-priced text models, two of which are uncensored:
+
+```bash
+export OPENFERENCE_API_KEY="..."
+```
+
+Or set `openference_api_key`. Toggle with `/toggle-openference`.
+
+The catalog uses real per-token pricing fields, so the standard zero-price classifier is authoritative — no special casing. The 4 free ids:
+
+```text
+DeepSeek-V4.1-Flash-1214-Free
+DeepSeek-V4.1-Flash-1017-Free
+Inkling-2-Mini-Uncensored-Free
+Qwen4-35B-A3B-Uncensored-Free
+```
+
+Note the `-Free` suffix uses capital F and is part of the actual model id — do not normalise it. Chat without a key returns 401.
+
 ## Removed: Qoder
 
 pi-free no longer registers Qoder ([#689](https://github.com/apmantza/pi-free/issues/689)). Qoder moved its inference API: the OpenAI-compatible endpoint pi-free used no longer resolves, and every current client signs each request with Qoder's proprietary scheme. pi-free does not ship reverse-engineered signing for an undocumented private API. A Qoder login stored in Pi's `~/.pi/agent/auth.json` is left in place and is harmless; leftover `qoder_*` keys in `~/.pi/free.json` and `~/.pi/agent/qoder-models-cache.json` are ignored and can be deleted.

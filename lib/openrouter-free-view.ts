@@ -104,11 +104,18 @@ export function applyOpenRouterView(
 					? model.baseUrl
 					: OPENROUTER_DEFAULT_BASE_URL,
 		}));
+	// No openrouter models found (e.g. OMP host, or openrouter not
+	// configured): removing any stale overlay is correct; registering a
+	// provider with no models and no baseUrl would throw on strict hosts.
+	if (models.length === 0) {
+		removeOverlay(pi);
+		return 0;
+	}
 	if (shouldUseLegacyProviderBridge(pi)) {
 		// Legacy hosts (Oh My Pi) validate every non-empty two-argument
 		// registration as a full custom provider: provider-level baseUrl plus
 		// an apiKey/oauth. Passing an apiKey would override OMP's own
-		// OpenRouter credentials, so register an empty static list with a
+		// OpenRouter auth, so register an empty static list plus the
 		// dynamic fetcher instead — the host keeps its built-in auth and
 		// resolves the models through this manager. Toggle "all" unregisters
 		// the manager and restores the untouched built-in catalog.

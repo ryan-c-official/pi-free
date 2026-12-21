@@ -94,6 +94,12 @@ export const BASE_URL_MERGE = "https://api-gateway.merge.dev/v1/openai";
 export const BASE_URL_COMMANDCODE = "https://api.commandcode.ai/provider/v1";
 /** TrustedRouter OpenAI-compatible attested AI gateway base URL (public catalog, keyed chat). */
 export const BASE_URL_TRUSTEDROUTER = "https://api.trustedrouter.com/v1";
+/** UnoRouter aggregating OpenAI-compatible AI gateway base URL. */
+export const PROVIDER_UNOROUTER = "unorouter";
+export const BASE_URL_UNOROUTER = "https://api.unorouter.com/v1";
+/** Openference OpenAI-compatible gateway (keyed catalog, real pricing). */
+export const PROVIDER_OPENFERENCE = "openference";
+export const BASE_URL_OPENFERENCE = "https://api.openference.com/v1";
 
 // =============================================================================
 // External URLs

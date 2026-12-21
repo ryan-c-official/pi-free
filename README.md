@@ -38,7 +38,29 @@ For the latest unreleased GitHub changes instead:
 pi install git:github.com/apmantza/pi-free
 ```
 
-Press `Ctrl+L` to open the model picker. The global free-only setting is enabled by default.
+### OMP (oh-my-pi)
+
+This fork is also an OMP extension. It declares `omp.extensions` alongside
+`pi.extensions`, both pointing at the same built entry:
+
+```jsonc
+"pi":  { "extensions": ["./dist/index.js"] },
+"omp": { "extensions": ["./dist/index.js"] }
+```
+
+Install it into OMP's plugin directory:
+
+```bash
+git clone https://github.com/ryan-c-official/pi-free
+cd pi-free && npm install && npm run build
+ln -s "$PWD" ~/.omp/plugins/node_modules/pi-free
+```
+
+OMP has no `registerNativeProvider`, so registration goes through the legacy
+`registerProvider(name, config)` bridge. Both the bridge and the native path are
+exercised by tests, including the credential shape each host requires.
+
+Press `Ctrl+L` (pi) or the model picker (OMP) to open the model selector. The global free-only setting is enabled by default.
 
 `opencode-free` models also need [Bun](https://bun.sh): without it, OpenCode answers with `429 FreeUsageLimitError` even when your quota is fine. pi-free finds Bun on `PATH` or in its default install locations. If yours is elsewhere, set `PI_FREE_OPENCODE_BUN` to its full path. Other providers do not need Bun. As a last resort, a Bun-compiled Pi tries its own runtime.
 

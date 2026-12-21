@@ -116,5 +116,10 @@
 		"extensions": [
 			"./dist/index.js"
 		]
+	},
+	"omp": {
+		"extensions": [
+			"./dist/index.js"
+		]
 	}
 }

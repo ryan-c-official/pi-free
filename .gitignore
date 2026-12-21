@@ -7,7 +7,6 @@ node_modules/
 .smoke-artifacts/
 .pi/greedysearch-sources/
 .DS_Store
-dist/
 *.tsbuildinfo
 reports/
 .stryker-tmp/

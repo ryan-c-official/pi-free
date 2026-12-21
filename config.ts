@@ -49,6 +49,8 @@ import {
 	PROVIDER_INFRON,
 	PROVIDER_MERGE,
 	PROVIDER_COMMANDCODE,
+	PROVIDER_UNOROUTER,
+	PROVIDER_OPENFERENCE,
 } from "./constants.ts";
 // SAFETY: This re-export is intentional — every provider module imports its
 // `PROVIDER_*` constant via `from "../../config.ts"` (see providers/kilo/kilo.ts,
@@ -163,6 +165,10 @@ interface PiFreeConfig {
 	amd_tokenlab_show_paid?: boolean;
 	trustedrouter_api_key?: string;
 	trustedrouter_show_paid?: boolean;
+	unorouter_api_key?: string;
+	unorouter_show_paid?: boolean;
+	openference_api_key?: string;
+	openference_show_paid?: boolean;
 	opencode_show_paid?: boolean;
 	opencode_free_show_paid?: boolean;
 	// Read-only legacy key (2.8.x wrote it): `true` still means "all" for
@@ -258,6 +264,10 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	amd_tokenlab_show_paid: false,
 	trustedrouter_api_key: "",
 	trustedrouter_show_paid: false,
+	unorouter_api_key: "",
+	unorouter_show_paid: false,
+	openference_api_key: "",
+	openference_show_paid: false,
 	opencode_show_paid: false,
 	opencode_free_show_paid: false,
 
@@ -528,6 +538,16 @@ export const PROVIDER_META: readonly ProviderMeta[] = [
 		id: PROVIDER_TRUSTEDROUTER,
 		prefix: "TRUSTEDROUTER",
 		showPaidKey: "trustedrouter_show_paid",
+	},
+	{
+		id: PROVIDER_UNOROUTER,
+		prefix: "UNOROUTER",
+		showPaidKey: "unorouter_show_paid",
+	},
+	{
+		id: PROVIDER_OPENFERENCE,
+		prefix: "OPENFERENCE",
+		showPaidKey: "openference_show_paid",
 	},
 	{
 		id: PROVIDER_FASTROUTER,
@@ -987,6 +1007,25 @@ export function getTrustedrouterShowPaid(): boolean {
 		loadConfigFile().trustedrouter_show_paid,
 	);
 }
+export function getUnoRouterApiKey(): string | undefined {
+	return resolve("UNOROUTER_API_KEY", loadConfigFile().unorouter_api_key);
+}
+
+export function getUnoRouterShowPaid(): boolean {
+	return resolveBool("UNOROUTER_SHOW_PAID", loadConfigFile().unorouter_show_paid);
+}
+
+export function getOpenferenceApiKey(): string | undefined {
+	return resolve("OPENFERENCE_API_KEY", loadConfigFile().openference_api_key);
+}
+
+export function getOpenferenceShowPaid(): boolean {
+	return resolveBool(
+		"OPENFERENCE_SHOW_PAID",
+		loadConfigFile().openference_show_paid,
+	);
+}
+
 
 export function getKiloApiKey(): string | undefined {
 	return resolve("KILO_API_KEY", loadConfigFile().kilo_api_key);
