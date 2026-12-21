@@ -3,9 +3,9 @@
  *
  * `stored.complete` ("stored.all is the whole catalog, not a restored
  * subset") was written only by the shared factory's own callbacks, so the
- * bespoke providers (cline, kilo, llm7, ollama, zenmux) never
+ * bespoke providers (cline, kilo, nous, ollama, zenmux) never
  * set it and their toggle always under-reported ("restored ... full
- * catalog not yet fetched"). Drives llm7's real refreshModels — its fetch
+ * catalog not yet fetched"). Drives nous's real refreshModels — its fetch
  * is purely local, no network or credential — and observes the shared
  * `stored` record through the provider handle.
  */
@@ -15,7 +15,7 @@ import type {
 	ModelsPublication,
 	RefreshModelsContext,
 } from "@earendil-works/pi-ai/compat";
-import { createLlm7Provider } from "../providers/llm7/llm7-provider.ts";
+import { createNousProvider } from "../providers/nous/nous-provider.ts";
 
 /**
  * Minimal production-faithful refresh context: Pi's generation-checked
@@ -34,28 +34,28 @@ function refreshContext(): RefreshModelsContext {
 
 describe("bespoke stored.complete (#609)", () => {
 	it("marks the catalog complete after a successful fetch", async () => {
-		const { provider, stored } = createLlm7Provider();
+		const { provider, stored } = createNousProvider();
 		await provider.refreshModels?.(refreshContext());
 		expect(stored.all.length).toBeGreaterThan(0);
-		// Pre-fix this is undefined: llm7's callbacks assign stored.all/free
+		// Pre-fix this is undefined: nous's callbacks assign stored.all/free
 		// but nothing ever sets the complete flag.
 		expect(stored.complete).toBe(true);
 	});
 
 	it("marks a restored-only catalog incomplete", async () => {
-		const { provider, stored } = createLlm7Provider();
+		const { provider, stored } = createNousProvider();
 		const restored = [
 			{
-				id: "default",
-				name: "LLM7 Default",
-				provider: "llm7",
+				id: "nous/welcome",
+				name: "Nous: Welcome",
+				provider: "nous",
 				api: "openai-completions",
-				baseUrl: "https://llm7.io/v1",
-				reasoning: false,
+				baseUrl: "https://welcome-api.nousresearch.com/v1",
+				reasoning: true,
 				input: ["text" as const],
 				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-				contextWindow: 32_000,
-				maxTokens: 4_096,
+				contextWindow: 1_000_000,
+				maxTokens: 65_536,
 			},
 		];
 		await provider.refreshModels?.({

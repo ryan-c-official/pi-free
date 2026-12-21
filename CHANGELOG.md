@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Nous Welcome provider** — `nous` (`https://welcome-api.nousresearch.com/v1`; keyless anonymous tier; `/toggle-nous`). One model, `nous/welcome` (1M context, 65,536 max output, $0 cost). Mints an anonymous `hermes-agent` credential on first request, exchanges it for a 15-minute JWT via `portal.nousresearch.com`, and persists only the anonymous token at `~/.pi/nous-anon.json` (`0600`).
+
+### Fixed
+
+- **Nous Welcome clears browser challenges instead of failing on HTTP 428** — the portal can require a `browser-v1` challenge before exchanging the anonymous credential for an inference JWT. pi-free now advertises `browser-v1`, surfaces the validated same-origin portal link through Pi notifications (opening a graphical browser when one is available), polls `/api/anonymous/challenge/status` out-of-band, and retries the mint once; a second 428 fails fast for 30 s with the link rather than retry-storming. Headless clients can now hand the link to a user instead of only reporting that the challenge cannot be cleared.
+
+### Removed
+
+- **LLM7 provider removed** — `llm7` provider files, config keys (`llm7_api_key`, `llm7_show_paid`), toggles, docs and tests are gone. Users relying on an `llm7/fast` default model should pick another model.
+
 ## [2.10.0] - 2026-12-14
 
 ### Added

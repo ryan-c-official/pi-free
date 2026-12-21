@@ -14,7 +14,6 @@ These are the pi-free config keys and their environment variables:
 | `cline_api_key` | `CLINE_API_KEY` |
 | `ollama_api_key` | `OLLAMA_API_KEY` |
 | `zenmux_api_key` | `ZENMUX_API_KEY` |
-| `llm7_api_key` | `LLM7_API_KEY` |
 | `deepinfra_api_key` | `DEEPINFRA_TOKEN` |
 | `sambanova_api_key` | `SAMBANOVA_API_KEY` |
 | `novita_api_key` | `NOVITA_API_KEY` |
@@ -56,6 +55,8 @@ Example file:
   "commandcode_api_key": "..."
 }
 ```
+
+Nous Welcome needs no API key. Its anonymous credential is minted on the first request and stored in `~/.pi/nous-anon.json` with mode `0600`.
 
 Pi's built-in OpenRouter and OpenCode providers use Pi's auth handling; their environment variables are `OPENROUTER_API_KEY` and `OPENCODE_API_KEY`. pi-free has no API-key fields for either. OpenRouter's free view follows the same view rules as every pi-free provider (below): `/toggle-openrouter` records `"model_view_overrides": {"openrouter": ...}`, and a 2.8.x `openrouter_show_paid: true` or `OPENROUTER_SHOW_PAID=true` still means "all". Older `opencode_go_show_paid` entries are ignored and can be deleted. The same holds for `qoder_*` keys and a `qoder` entry in `model_view_overrides` left from before Qoder's removal ([#689](https://github.com/apmantza/pi-free/issues/689)).
 

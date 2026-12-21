@@ -13,7 +13,7 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { saveConfig } from "../../config.ts";
+import { loadConfigFile, saveConfig } from "../../config.ts";
 import { getAutoFallbackConfig } from "./config.ts";
 import type { Blacklist } from "./blacklist.ts";
 
@@ -54,18 +54,32 @@ export function registerAutoFallbackCommands(
 		description:
 			"Toggle automatic fallback to another free model when the current one errors",
 		handler: async (_args, ctx) => {
-			const cfg = getAutoFallbackConfig();
-			const next = !cfg.enabled;
-			// Persist synchronously (saveConfig is async but the handler
-			// signature is async — we await it so the on-disk state matches
-			// the toast before the user takes another action).
-			await saveConfig({ auto_fallback: next });
+			const fileVal = loadConfigFile().auto_fallback;
+			const envVal = process.env["AUTO_FALLBACK"];
+			const currentFile = fileVal === true;
+			const next = !currentFile;
+			try {
+				await saveConfig({ auto_fallback: next });
+			} catch (err) {
+				ctx.ui.notify(
+					`Auto-fallback: could not save setting (${err instanceof Error ? err.message : String(err)})`,
+					"error",
+				);
+				return;
+			}
+			const effectiveNext = envVal ? envVal === "true" : next;
 			ctx.ui.notify(
-				next
+				effectiveNext
 					? "Auto-fallback: ON — failing free models will be auto-switched"
 					: "Auto-fallback: OFF",
 				"info",
 			);
+			if (envVal && effectiveNext !== next) {
+				ctx.ui.notify(
+					`Note: AUTO_FALLBACK=${envVal} env override is active; file written but env takes precedence until restart`,
+					"warning",
+				);
+			}
 		},
 	});
 

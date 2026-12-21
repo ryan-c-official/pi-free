@@ -41,7 +41,7 @@ import {
 	PROVIDER_OPENGATEWAY,
 	PROVIDER_TOKENROUTER,
 	PROVIDER_ZENMUX,
-	PROVIDER_LLM7,
+	PROVIDER_NOUS,
 	PROVIDER_DEEPINFRA,
 	PROVIDER_SAMBANOVA,
 	PROVIDER_NOVITA,
@@ -108,7 +108,7 @@ interface PiFreeConfig {
 	nvidia_api_key?: string;
 	ollama_api_key?: string;
 	zenmux_api_key?: string;
-	llm7_api_key?: string;
+
 	deepinfra_api_key?: string;
 	sambanova_api_key?: string;
 	novita_api_key?: string;
@@ -137,7 +137,7 @@ interface PiFreeConfig {
 	ollama_show_paid?: boolean;
 	cline_show_paid?: boolean;
 	zenmux_show_paid?: boolean;
-	llm7_show_paid?: boolean;
+	nous_show_paid?: boolean;
 	deepinfra_show_paid?: boolean;
 	sambanova_show_paid?: boolean;
 	novita_show_paid?: boolean;
@@ -202,7 +202,7 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	nvidia_api_key: "",
 	ollama_api_key: "",
 	zenmux_api_key: "",
-	llm7_api_key: "",
+
 	deepinfra_api_key: "",
 	sambanova_api_key: "",
 	novita_api_key: "",
@@ -232,7 +232,7 @@ const CONFIG_TEMPLATE: PiFreeConfig = {
 	ollama_show_paid: false,
 	cline_show_paid: false,
 	zenmux_show_paid: false,
-	llm7_show_paid: false,
+	nous_show_paid: false,
 	deepinfra_show_paid: false,
 	sambanova_show_paid: false,
 	novita_show_paid: false,
@@ -456,19 +456,26 @@ function resolveBool(envKey: string, fileVal?: boolean): boolean {
 // the API key and show_paid flag) and the typed key on PiFreeConfig.
 // =============================================================================
 
-interface ProviderMeta {
+export interface ProviderMeta {
 	id: string;
 	/** Env var prefix, e.g. "KILO" => KILO_SHOW_PAID and KILO_API_KEY */
 	prefix: string;
 	/** Typed accessor returning the show_paid value from PiFreeConfig */
 	showPaidKey: keyof PiFreeConfig;
+	/** Provider works without a user API key (anonymous tier). */
+	keyless?: boolean;
 }
 
-const PROVIDER_META: readonly ProviderMeta[] = [
+export const PROVIDER_META: readonly ProviderMeta[] = [
 	{ id: PROVIDER_KILO, prefix: "KILO", showPaidKey: "kilo_show_paid" },
 	{ id: PROVIDER_CLINE, prefix: "CLINE", showPaidKey: "cline_show_paid" },
 	{ id: PROVIDER_ZENMUX, prefix: "ZENMUX", showPaidKey: "zenmux_show_paid" },
-	{ id: PROVIDER_LLM7, prefix: "LLM7", showPaidKey: "llm7_show_paid" },
+	{
+		id: PROVIDER_NOUS,
+		prefix: "NOUS",
+		showPaidKey: "nous_show_paid",
+		keyless: true,
+	},
 	{
 		id: PROVIDER_DEEPINFRA,
 		prefix: "DEEPINFRA",
@@ -717,10 +724,6 @@ export function getZenmuxShowPaid(): boolean {
 	return resolveBool("ZENMUX_SHOW_PAID", loadConfigFile().zenmux_show_paid);
 }
 
-export function getLlm7ShowPaid(): boolean {
-	return resolveBool("LLM7_SHOW_PAID", loadConfigFile().llm7_show_paid);
-}
-
 export function getDeepinfraShowPaid(): boolean {
 	// Default to the free-only view like every other public-catalog freemium
 	// provider (Novita has the same trial-credit posture and defaults free).
@@ -874,10 +877,6 @@ export function getNvidiaApiKey(): string | undefined {
 
 export function getZenmuxApiKey(): string | undefined {
 	return resolve("ZENMUX_API_KEY", loadConfigFile().zenmux_api_key);
-}
-
-export function getLlm7ApiKey(): string | undefined {
-	return resolve("LLM7_API_KEY", loadConfigFile().llm7_api_key);
 }
 
 export function getDeepinfraApiKey(): string | undefined {
@@ -1241,6 +1240,24 @@ export async function updateConfig(
 			});
 		}
 	});
+}
+
+/**
+ * Returns a Map of provider id → whether an API key is configured.
+ * Checks env var `${prefix}_API_KEY` and the corresponding config file field.
+ * Special cases (kilo, cline read from auth.json) are NOT handled here;
+ * the caller must override those entries using getKiloApiKey()/getClineApiKey().
+ */
+export function getAllApiKeyStatuses(): Map<string, boolean> {
+	const cfg = loadConfigFile();
+	return new Map(
+		PROVIDER_META.map((m) => {
+			const envKey = `${m.prefix}_API_KEY`;
+			const cfgKey = `${m.id.replace(/-/g, "_")}_api_key` as keyof typeof cfg;
+			const val = process.env[envKey] ?? (cfg[cfgKey] as string | undefined);
+			return [m.id, Boolean(val?.trim())];
+		}),
+	);
 }
 
 // =============================================================================

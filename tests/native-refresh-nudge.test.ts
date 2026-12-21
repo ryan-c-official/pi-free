@@ -326,7 +326,7 @@ describe("registration forwarding (re-publish contract)", () => {
 		// Pi's registerNativeProvider wrapper does more than setProvider:
 		// it syncs the /model snapshot from live getModels() and runs an
 		// offline refresh. Skipping identical references was investigated
-		// and reverted — re-publish is load-bearing (see the kilo/cline/llm7
+		// and reverted — re-publish is load-bearing (see the kilo/cline/nous
 		// reRegister wiring tests). The abort storm it contributes is
 		// absorbed by the nudge's bounded backoff instead (TLC RefreshB).
 		const { registerNativeProvider } =

@@ -35,10 +35,13 @@ import { toggleModelViewOverride } from "../config.ts";
 import { PROVIDER_OPENROUTER } from "../constants.ts";
 import { recordAction } from "./action-log.ts";
 import { createLogger, withRunId } from "./logger.ts";
+import { shouldUseLegacyProviderBridge } from "./native-provider.ts";
 import { type ModelView, resolveModelView } from "./registry.ts";
 import { wrapSessionStartHandler } from "./session-start-metrics.ts";
 import { isStaleContextError } from "./stale-ctx.ts";
 import { isChatModel } from "./types.ts";
+
+const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 
 const _logger = createLogger("openrouter-free-view");
 
@@ -90,12 +93,37 @@ export function applyOpenRouterView(
 	// per-model predicate makes re-filtering it a no-op, and the upsert
 	// replaces the previous models. Under strict free-view rules an empty
 	// result registers no models and hides the provider.
-	const models = readPiCatalog(source).filter(
-		(model) => !isChatModel(model) || isOpenRouterFreeModel(model),
-	);
-	pi.registerProvider(PROVIDER_OPENROUTER, {
-		models: models as unknown as ProviderModelConfig[],
-	});
+	const models = readPiCatalog(source)
+		.filter((model) => !isChatModel(model) || isOpenRouterFreeModel(model))
+		.map((model) => ({
+			...(model as unknown as ProviderModelConfig),
+			// SAFETY: AnyModel discriminates by api; every registered Pi model
+			// carries baseUrl at runtime even where the union type omits it.
+			baseUrl:
+				"baseUrl" in model && typeof model.baseUrl === "string"
+					? model.baseUrl
+					: OPENROUTER_DEFAULT_BASE_URL,
+		}));
+	if (shouldUseLegacyProviderBridge(pi)) {
+		// Legacy hosts (Oh My Pi) validate every non-empty two-argument
+		// registration as a full custom provider: provider-level baseUrl plus
+		// an apiKey/oauth. Passing an apiKey would override OMP's own
+		// OpenRouter credentials, so register an empty static list with a
+		// dynamic fetcher instead — the host keeps its built-in auth and
+		// resolves the models through this manager. Toggle "all" unregisters
+		// the manager and restores the untouched built-in catalog.
+		(pi.registerProvider as unknown as (id: string, config: unknown) => void)(
+			PROVIDER_OPENROUTER,
+			{
+				name: "OpenRouter",
+				baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+				models: [],
+				fetchDynamicModels: async () => models,
+			},
+		);
+	} else {
+		pi.registerProvider(PROVIDER_OPENROUTER, { models });
+	}
 	overlayActive = true;
 	return countChat(source);
 }

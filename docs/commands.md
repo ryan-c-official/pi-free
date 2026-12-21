@@ -12,6 +12,7 @@ All slash commands provided by pi-free.
 | `/free-providers` | Show the current free/paid model view for registered providers. |
 | `/pi-free-health` | Show a credential-free health report, startup/session issues, registered-provider count, the diagnostic log path, and pi-ai resolution (which copy the bare specifier resolves vs. which one serves the entries). |
 | `/free-startup` | Show the latest startup timing summary, including provider timings, cache/network activity, session-start handlers, and detached work. |
+| `/pi-free-settings` | Open the TUI settings menu (providers view/API keys, auto-fallback, global). |
 | `/free-telemetry` | Show optional real-world performance data for free models, plus the pi-ai resolution block (same formatter as `/pi-free-health`). |
 | `/clear-free-telemetry` | Clear stored telemetry data. |
 
@@ -42,7 +43,7 @@ To remove a provider from the model picker entirely, run `/hide-provider <provid
 | `/toggle-kilo` | Kilo | Native |
 | `/toggle-cline` | Cline | Native |
 | `/toggle-ollama-cloud` | Ollama Cloud | Native |
-| `/toggle-llm7` | LLM7 | Native |
+| `/toggle-nous` | Nous Welcome | Native |
 | `/toggle-zenmux` | ZenMux | Native |
 | `/toggle-deepinfra` | DeepInfra | Native |
 | `/toggle-sambanova` | SambaNova | Native |

@@ -19,7 +19,7 @@ Providers you have not logged into do not appear in `/model`. Pi hides
 any provider whose auth does not resolve, and pi-free resolves undefined
 without a stored credential or ambient key — a visible-but-unchattable
 catalog is clutter, not discovery. Only a provider whose models work
-without a key stays visible logged out: LLM7, whose anonymous tier
+without a key stays visible logged out: Nous Welcome, whose anonymous tier
 answers chat. A public catalog alone is not enough: Cline and FastRouter
 serve their model lists without an account but refuse chat without one,
 so they stay hidden until you log in (#697). Logging in
@@ -54,13 +54,9 @@ Cline's models appear after login (or with `CLINE_API_KEY`); chat needs the cred
 
 Cline also accepts `CLINE_API_KEY` or `cline_api_key`; without one of these, or a login, Cline stays hidden. OAuth/API-key credentials are stored by Pi in `~/.pi/agent/auth.json`. Cline's endpoint speaks standard OpenAI Chat Completions; the provider uses the `openai-completions` api with Cline identity headers. Only models whose outputs are all text are listed (music and image models are dropped).
 
-### LLM7
+### Nous Welcome
 
-LLM7 provides free selector-based access (`default`, `fast`; the paid `pro` selector is hidden in the free view) through an OpenAI-compatible endpoint. It is the only provider that works without a key: logged out, pi-free sends a placeholder key that LLM7's anonymous tier accepts. A free token from dash.llm7.io raises the limits; set it as `LLM7_API_KEY` or `llm7_api_key`. Toggle with `/toggle-llm7`.
-
-```bash
-export LLM7_API_KEY="..."
-```
+Nous Welcome is the anonymous, keyless free tier of Nous Portal. It serves exactly one model, `nous/welcome` (1M context, 65,536 max output, $0 cost). No account or API key is needed: pi-free mints an anonymous credential on the first request, exchanges it for a 15-minute JWT, and persists only the anonymous token in `~/.pi/nous-anon.json` (mode `0600`). Requests are rate-limited per anonymous credential. If the portal requires a browser check (HTTP 428), pi-free advertises `browser-v1`, shows the same-origin portal link (and opens a graphical browser when one is available), polls `/api/anonymous/challenge/status`, and retries the exchange once after the check clears; an unattended client that cannot finish the check fails with the link after at most 120 seconds. Toggle with `/toggle-nous`.
 
 ### Ollama Cloud
 

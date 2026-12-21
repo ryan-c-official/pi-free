@@ -148,7 +148,7 @@ describe("Kilo toggle interop", () => {
 	});
 
 	// Flip/persist/view behavior is proven live by rpc-toggle-check
-	// (opencode-free) + rpc-session-check (/toggle-llm7); this pins the
+	// (opencode-free) + rpc-session-check (/toggle-opencode-free); this pins the
 	// per-provider wiring that would otherwise go unverified.
 	it("registers the toggle-kilo command", async () => {
 		await kiloProvider(mockPi);

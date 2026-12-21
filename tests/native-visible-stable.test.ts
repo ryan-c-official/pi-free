@@ -2,11 +2,11 @@
  * #672: a native provider's visible model set must stay stable through Pi's
  * startup register / restore / refresh / retry transitions.
  *
- * Recurrence this prevents (live, llm7 2026-11-14, sampled through RPC
- * `get_available_models` once a second): the free view showed
- * [default,fast], then [] from t=1s to t=5s, then the PAID `pro` at t=22s,
- * and an RPC `set_model llm7/default` landing in the gap failed "Model not
- * found". Two causes, both through Pi's real ModelRuntime:
+ * Recurrence this prevents (live, 2026-11-14, sampled through RPC
+ * `get_available_models` once a second): the free view showed its free
+ * selectors, then [] from t=1s to t=5s, then the PAID selector at t=22s,
+ * and an RPC `set_model` landing in the gap failed "Model not found".
+ * Two causes, both through Pi's real ModelRuntime:
  *
  * - Pi rebuilds its provisional availability snapshot from the provider's
  *   unfiltered `getModels()` on every registerProvider and refresh start
@@ -155,39 +155,39 @@ async function transitions(runtime: ModelRuntime, providerId: string) {
 	await new Promise((r) => setTimeout(r, 50));
 }
 
-it("llm7 keeps exactly its free selectors through every startup transition, in a fresh and a restored session", async () => {
+it("nous keeps its free model visible through every startup transition, in a fresh and a restored session", async () => {
 	const agentDir = pinHome();
 	vi.resetModules();
-	const { default: llm7 } = await import("../providers/llm7/llm7.ts");
+	const { default: nous } = await import("../providers/nous/nous.ts");
 
 	// Session 1: empty store, refreshes persist the free-view subset.
 	let runtime: ModelRuntime | undefined;
 	const first = await sampleWhile(
 		() => runtime,
-		"llm7",
+		"nous",
 		async () => {
-			runtime = await boot(agentDir, llm7);
-			await transitions(runtime, "llm7");
+			runtime = await boot(agentDir, nous);
+			await transitions(runtime, "nous");
 		},
 	);
 	// Session 2: same store — the offline restore now carries the subset.
 	vi.resetModules();
-	const { default: llm7Again } = await import("../providers/llm7/llm7.ts");
+	const { default: nousAgain } = await import("../providers/nous/nous.ts");
 	let runtime2: ModelRuntime | undefined;
 	const second = await sampleWhile(
 		() => runtime2,
-		"llm7",
+		"nous",
 		async () => {
-			runtime2 = await boot(agentDir, llm7Again);
-			await transitions(runtime2, "llm7");
+			runtime2 = await boot(agentDir, nousAgain);
+			await transitions(runtime2, "nous");
 		},
 	);
 
-	// Once visible, never anything but the free selectors: no empty gap
+	// Once visible, never anything but the free model: no empty gap
 	// (restored session), no paid flash (either session).
 	expect({ first, second }).toEqual({
-		first: ["default,fast"],
-		second: ["default,fast"],
+		first: ["nous/welcome"],
+		second: ["nous/welcome"],
 	});
 });
 

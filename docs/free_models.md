@@ -2,9 +2,9 @@
 
 > **Audit date: 2026-11-15 (2.9.0).** Regenerated from the [2.9.0 live audit](catalog-audit.md#2026-11-15--290-live-audit), run against master `43100f3` through real Pi. Counts are chat models after pi-free's own filters ("free / published"). Each section says how it was verified: **live turn OK** (a tool-calling turn succeeded on 2026-11-15), **not verified** (the catalog was read but no turn could complete, with the reason), or **catalog only** (no key was available; the count comes from the public catalog through pi-free's real fetchers). Provider catalogs change constantly: treat this as a dated snapshot, not a guarantee. Earlier dated audits are kept in [catalog-audit.md](catalog-audit.md).
 
-> **Visibility:** these lists describe what each provider *offers*, not what `/model` shows. A provider stays hidden until you add its key or log in; only LLM7, whose anonymous tier answers chat, appears with no credentials. See [Model visibility](providers.md#model-visibility).
+> **Visibility:** these lists describe what each provider *offers*, not what `/model` shows. A provider stays hidden until you add its key or log in; only Nous Welcome, whose anonymous tier answers chat, appears with no credentials. See [Model visibility](providers.md#model-visibility).
 
-**Totals:** 116 free-classified models across 17 pi-free providers: 6 with a live tool turn on 2026-11-15 (AMD Token Lab, Xkiro, Cline, Kilo, Requesty, Infron), OpenCode Free confirmed by the maintainer, LLM7 verified on 2026-11-14, 4 not verified and 5 catalog only. Pi's own OpenRouter (14) and OpenCode Go (3) are listed separately. Nine registered providers expose no usable free model ([Zero-free providers](#zero-free-providers)) and AnyAPI was not covered.
+**Totals:** 115 free-classified models across 17 pi-free providers: 6 with a live tool turn on 2026-11-15 (AMD Token Lab, Xkiro, Cline, Kilo, Requesty, Infron), OpenCode Free confirmed by the maintainer, Nous Welcome verified on 2026-12-07 (anonymous `nous/welcome`), 4 not verified and 5 catalog only. Pi's own OpenRouter (14) and OpenCode Go (3) are listed separately. Nine registered providers expose no usable free model ([Zero-free providers](#zero-free-providers)) and AnyAPI was not covered.
 
 ---
 
@@ -79,16 +79,13 @@ Upstream quotas and availability limits apply.
 
 ## Entirely-free providers
 
-### LLM7 (`llm7`) — 2 / 3 · no key needed
+### Nous Welcome (`nous`) — 1 / 1 · no key needed
 
-pi-free registers LLM7's curated selectors rather than its full gateway catalog. The only provider visible without a key. Its anonymous daily quota was exhausted by audit probing on 2026-11-15; an anonymous tool turn succeeded on 2026-11-14.
+The anonymous free tier of Nous Portal, visible without a key or login. pi-free mints an anonymous credential on the first request and serves exactly one zero-cost model, `nous/welcome`. Requests are rate-limited per anonymous credential (90/min, 3,780/h, plus a fairshare token bucket); when the portal requires a browser check (HTTP 428), pi-free surfaces the same-origin challenge link, polls for clearance, and retries the exchange once (bounded at 120 seconds).
 
-| Model | Conditions |
-| --- | --- |
-| `default` | Anonymous access OK; a free token from dash.llm7.io raises limits |
-| `fast` | Same; turbo-class models have lower rate and token limits for anonymous users |
-
-The paid `pro` selector is hidden from the free view.
+| Model | Context | Conditions |
+| --- | --- | --- |
+| `nous/welcome` | 1M (65,536 max output) | Anonymous tier; $0 cost; reasoning efforts low/high/max |
 
 ### AMD Token Lab (`amd-tokenlab`) — 7 / 7 · live turn OK
 

@@ -37,6 +37,7 @@ const mockGetAutoFallbackConfig = vi.fn<() => MockFallbackConfig>(() => ({
 	autoContinueMax: 3,
 }));
 const mockSaveConfig = vi.fn();
+const mockLoadConfigFile = vi.fn(() => ({ auto_fallback: true }));
 const mockProviderRegistry = new Map<
 	string,
 	{
@@ -52,6 +53,7 @@ vi.mock("../lib/auto-fallback/config.ts", () => ({
 	getAutoFallbackConfig: () => mockGetAutoFallbackConfig(),
 }));
 vi.mock("../config.ts", () => ({
+	loadConfigFile: () => mockLoadConfigFile(),
 	saveConfig: (...args: unknown[]) => mockSaveConfig(...args),
 }));
 vi.mock("../lib/registry.ts", () => ({

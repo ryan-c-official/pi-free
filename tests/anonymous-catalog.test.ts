@@ -6,7 +6,7 @@
  * Providers whose catalogs are unusable without a key must therefore
  * resolve undefined when no credential is configured — a visible-but-
  * unchattable catalog is clutter, not discovery. Only a provider whose
- * models work without a key (llm7) resolves keyless; cline and fastrouter
+ * models work without a key (nous) resolves keyless; cline and fastrouter
  * serve public catalogs but chat needs a credential (#697).
  */
 
@@ -30,7 +30,6 @@ vi.mock("../config.ts", () => ({
 	getClineApiKey: () => undefined,
 	getFastrouterApiKey: () => undefined,
 	getTrustedrouterApiKey: () => undefined,
-	getLlm7ApiKey: () => undefined,
 	// Non-key exports pulled in transitively by lib/registry / native-provider.
 	getFreeOnly: () => false,
 	getProviderShowPaid: () => false,
@@ -55,7 +54,7 @@ import { zenmuxAuth } from "../providers/zenmux/zenmux-auth.ts";
 import { clineApiKeyAuth } from "../providers/cline/cline-auth.ts";
 import { fastrouterAuth } from "../providers/fastrouter/fastrouter-auth.ts";
 import { trustedrouterAuth } from "../providers/trustedrouter/trustedrouter-auth.ts";
-import { llm7Auth } from "../providers/llm7/llm7-auth.ts";
+import { nousAuth } from "../providers/nous/nous-auth.ts";
 import { createNativeApiKeyAuth } from "../lib/native-provider.ts";
 
 function resolveInput() {
@@ -97,13 +96,13 @@ describe("custom-resolver providers hide without a key (#530)", () => {
 	});
 });
 
-describe("keyless allowlist still resolves (llm7)", () => {
-	it("llm7 resolves keyless auth for its anonymous tier", async () => {
-		const result = await llm7Auth.apiKey?.resolve(resolveInput());
+describe("keyless allowlist still resolves (nous)", () => {
+	it("nous resolves keyless auth for its anonymous tier", async () => {
+		const result = await nousAuth.apiKey?.resolve(resolveInput());
 		expect(result).toBeDefined();
 		expect(result?.auth).toBeDefined();
 		// No apiKey.check: a check would hide the anonymous catalog.
-		expect(llm7Auth.apiKey).not.toHaveProperty("check");
+		expect(nousAuth.apiKey).not.toHaveProperty("check");
 	});
 });
 

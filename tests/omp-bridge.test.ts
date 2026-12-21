@@ -45,6 +45,7 @@ import {
 	registerNativeProvider,
 	shouldUseLegacyProviderBridge,
 } from "../lib/native-provider.ts";
+import { applyOpenRouterView } from "../lib/openrouter-free-view.ts";
 
 function makeProvider(): Provider {
 	return {
@@ -251,5 +252,136 @@ describe("registerNativeProvider (#557)", () => {
 
 		refreshModels.mockRejectedValueOnce(new Error("network down"));
 		await expect(config.fetchDynamicModels()).resolves.toHaveLength(2);
+	});
+
+	it("forwards opted-in custom stream providers under a pi-free API id", () => {
+		const { pi, registerProvider } = makeOmpPi();
+		const provider = makeProvider();
+		Object.assign(provider, { piFreeCustomStream: true });
+
+		registerNativeProvider(pi, provider);
+
+		const [id, config] = registerProvider.mock.calls[0] as [
+			string,
+			{
+				api: string;
+				models: { api?: string }[];
+				streamSimple?: unknown;
+			},
+		];
+		expect(id).toBe("probe-provider");
+		expect(config.api).toBe("pi-free-probe-provider");
+		expect(provider.streamSimple).toBe(config.streamSimple);
+		for (const model of config.models) {
+			expect(model.api).toBe("pi-free-probe-provider");
+		}
+	});
+
+	it("hands the legacy host the live view, not the complete catalog", async () => {
+		mockIsOhMyPiCompat.mockReturnValue(true);
+		const { pi, registerProvider } = makeLegacyPi();
+		const provider = makeProvider();
+		let freeOnly = true;
+		provider.filterModels = ((models: unknown[]) =>
+			freeOnly
+				? models.filter(
+						(model) =>
+							typeof model === "object" &&
+							model !== null &&
+							"id" in model &&
+							model.id === "probe-a",
+					)
+				: models) as never;
+
+		registerNativeProvider(pi, provider);
+
+		const [, config] = registerProvider.mock.calls[0] as [
+			string,
+			{
+				models: { id: string }[];
+				fetchDynamicModels: () => Promise<{ id: string }[]>;
+			},
+		];
+		expect(config.models.map((model) => model.id)).toEqual(["probe-a"]);
+		await expect(config.fetchDynamicModels()).resolves.toEqual([
+			expect.objectContaining({ id: "probe-a" }),
+		]);
+
+		// Toggling to all re-registers the same object; the snapshot now
+		// contains the complete catalog instead of the stale subset.
+		freeOnly = false;
+		registerProvider.mockClear();
+		registerNativeProvider(pi, provider);
+		const [, toggled] = registerProvider.mock.calls[0] as [
+			string,
+			{ models: { id: string }[] },
+		];
+		expect(toggled.models.map((model) => model.id)).toEqual([
+			"probe-a",
+			"probe-b",
+		]);
+	});
+});
+
+describe("OpenRouter overlay on a legacy (OMP) host", () => {
+	function makeSource() {
+		const free = {
+			id: "openrouter/free",
+			name: "Free model",
+			provider: "openrouter",
+			api: "openai-completions",
+			baseUrl: "https://openrouter.ai/api/v1",
+			cost: { input: 0, output: 0 },
+		};
+		const paid = {
+			id: "paid/model",
+			name: "Paid model",
+			provider: "openrouter",
+			api: "openai-completions",
+			baseUrl: "https://openrouter.ai/api/v1",
+			cost: { input: 1, output: 2 },
+		};
+		return { getAll: () => [free, paid] };
+	}
+
+	it("registers an auth-free dynamic manager instead of a rejected models-only config", async () => {
+		const { pi, registerProvider } = makeOmpPi();
+		applyOpenRouterView(pi, makeSource() as never, "free");
+
+		expect(registerProvider).toHaveBeenCalledTimes(1);
+		const [id, config] = registerProvider.mock.calls[0] as [
+			string,
+			{
+				models: unknown[];
+				apiKey?: string;
+				oauth?: unknown;
+				fetchDynamicModels: () => Promise<{ id: string }[]>;
+			},
+		];
+		expect(id).toBe("openrouter");
+		// OMP rejects non-empty models without a provider-level apiKey/oauth;
+		// passing one would shadow the host's own OpenRouter credentials.
+		expect(config.models).toEqual([]);
+		expect(config.apiKey).toBeUndefined();
+		expect(config.oauth).toBeUndefined();
+		await expect(config.fetchDynamicModels()).resolves.toEqual([
+			expect.objectContaining({
+				id: "openrouter/free",
+				baseUrl: "https://openrouter.ai/api/v1",
+			}),
+		]);
+	});
+
+	it("keeps the models-only overlay on stock Pi", () => {
+		const { pi, registerProvider } = makeStockPi();
+		applyOpenRouterView(pi, makeSource() as never, "free");
+
+		expect(registerProvider).toHaveBeenCalledTimes(1);
+		const [id, config] = registerProvider.mock.calls[0] as [
+			string,
+			Record<string, unknown>,
+		];
+		expect(id).toBe("openrouter");
+		expect(Object.keys(config)).toEqual(["models"]);
 	});
 });

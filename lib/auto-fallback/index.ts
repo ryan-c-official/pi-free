@@ -90,7 +90,7 @@ interface ModelRegistryLike {
 	getAll?: () => ModelIdentity[];
 	/**
 	 * Provider-level auth check. NOTE: this resolves truthy for a provider
-	 * whose auth resolves keyless (llm7 per AGENTS.md), so it answers "would
+	 * whose auth resolves keyless (nous per AGENTS.md), so it answers "would
 	 * setModel succeed" but NOT "is a credential configured". Prefer
 	 * {@link hasConfiguredAuth} when present.
 	 */
@@ -111,7 +111,11 @@ export interface AutoFallbackHandle {
 
 export function createAutoFallback(): AutoFallbackHandle {
 	// Fresh state on each createAutoFallback() call (extension reload).
-	const blacklist: Blacklist = createBlacklist();
+	const cfg = getAutoFallbackConfig();
+	const blacklist: Blacklist = createBlacklist({
+		ttlMs: cfg.blacklistTtlMs,
+		maxStrikes: cfg.blacklistMaxStrikes,
+	});
 	const history: HistoryEntry[] = [];
 	let preFallbackModel: { provider: string; modelId: string } | null = null;
 	/**

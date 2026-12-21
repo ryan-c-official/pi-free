@@ -147,7 +147,7 @@ describe("ZenMux native factory", () => {
 	});
 
 	// Toggle flip/persist behavior is proven live by rpc-toggle-check
-	// (opencode-free) + rpc-session-check (/toggle-llm7); this pins the
+	// (opencode-free) + rpc-session-check (/toggle-opencode-free); this pins the
 	// per-provider wiring plus the nudge scoping, neither of which RPC
 	// asserts per provider.
 	// Toggle flip/persist behavior is proven live by rpc-toggle-check
