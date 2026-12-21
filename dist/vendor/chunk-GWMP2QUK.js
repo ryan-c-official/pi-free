@@ -1,0 +1,5 @@
+var h=class{decoder=new TextDecoder;pendingLine="";skipLeadingLf=!1;event=null;data=[];raw=[];push(e){return this.decodeText(this.decoder.decode(e,{stream:!0}))}end(){let e=this.decodeText(this.decoder.decode());this.pendingLine&&this.decodeLine(this.pendingLine),this.pendingLine="",this.skipLeadingLf=!1;let t=this.flush();return t&&e.push(t),e}decodeText(e){let t=[],n=this.skipLeadingLf&&e.startsWith(`
+`)?1:0;e.length>0&&(this.skipLeadingLf=!1);for(let i=n;i<e.length;i++){let s=e[i];if(s!=="\r"&&s!==`
+`)continue;let d=this.decodeLine(this.pendingLine+e.slice(n,i));d&&t.push(d),this.pendingLine="",s==="\r"&&(i+1===e.length?this.skipLeadingLf=!0:e[i+1]===`
+`&&i++),n=i+1}return this.pendingLine+=e.slice(n),t}decodeLine(e){if(e==="")return this.flush();if(this.raw.push(e),e.startsWith(":"))return;let t=e.indexOf(":"),n=t===-1?e:e.slice(0,t),i=t===-1?"":e.slice(t+1);i.startsWith(" ")&&(i=i.slice(1)),n==="event"?this.event=i:n==="data"&&this.data.push(i)}flush(){if(!this.event&&this.data.length===0){this.event=null,this.raw=[];return}let e={event:this.event,data:this.data.join(`
+`),raw:this.raw};return this.event=null,this.data=[],this.raw=[],e}};export{h as a};

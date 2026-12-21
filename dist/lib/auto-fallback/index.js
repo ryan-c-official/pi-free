@@ -48,7 +48,11 @@ const _logger = createLogger("auto-fallback");
 const MAX_HISTORY = 50;
 export function createAutoFallback() {
     // Fresh state on each createAutoFallback() call (extension reload).
-    const blacklist = createBlacklist();
+    const cfg = getAutoFallbackConfig();
+    const blacklist = createBlacklist({
+        ttlMs: cfg.blacklistTtlMs,
+        maxStrikes: cfg.blacklistMaxStrikes,
+    });
     const history = [];
     let preFallbackModel = null;
     /**

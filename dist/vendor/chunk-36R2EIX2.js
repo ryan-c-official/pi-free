@@ -1,0 +1,1 @@
+function c(r){let e={};for(let[n,o]of r.entries())e[n]=o;return e}function f(...r){let e=new Map;for(let n of r)for(let[o,t]of Object.entries(n??{})){let s=o.toLowerCase();e.delete(s),t!==null&&e.set(s,[o,t])}return e.size>0?Object.fromEntries(e.values()):void 0}export{c as a,f as b};

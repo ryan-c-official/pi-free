@@ -41,7 +41,7 @@ export function createNativeApiKeyAuth(options) {
             // key, resolve() returns undefined and Pi hides the provider
             // from /model (#530). A visible-but-unchattable catalog is
             // clutter, not discovery — chat needs a key everywhere except
-            // llm7, whose anonymous tier carries its own resolver (#697).
+            // nous, whose anonymous tier carries its own resolver (#697).
             const key = input.credential?.key ?? options.getApiKey();
             if (!key) {
                 return undefined;
@@ -143,7 +143,15 @@ export function filterNativeModels(providerId, models, options) {
     // carries the same fields as ProviderModelConfig plus provider/api/baseUrl.
     // applyHidden is a plain passthrough filter on shared fields, so the cast
     // is read-only and cannot widen/corrupt the object shape.
-    return applyHidden(visible, providerId);
+    const filtered = applyHidden(visible, providerId);
+    if (!freeOnly) {
+        const freeSet = new Set(options.freeModels.map((m) => m.id));
+        return [
+            ...filtered.filter((m) => freeSet.has(m.id)),
+            ...filtered.filter((m) => !freeSet.has(m.id)),
+        ];
+    }
+    return filtered;
 }
 /** Build a keyed OpenAI-compatible native provider with shared catalog lifecycle. */
 export function createNativeOpenAIProvider(options) {
@@ -337,7 +345,23 @@ export function registerNativeAvailabilityProbe(pi, options) {
  */
 export function registerLegacyProviderFromNative(pi, provider) {
     const id = provider.id;
-    const models = [...provider.getModels()];
+    // Legacy hosts (OMP) take a static model snapshot instead of a live
+    // Provider object, and apply no filterModels of their own. Hand them the
+    // view-filtered catalog via withVisibleCatalog so free/all toggles change
+    // the registered models on re-registration instead of resending the
+    // complete catalog.
+    const visible = withVisibleCatalog(provider);
+    // Providers whose stream wrapper performs request-time auth (Nous
+    // anonymous JWT) opt into the host's custom-stream API: OMP dispatches
+    // model.api === customApi to provider.streamSimple, keeping the custom
+    // auth/endpoint path instead of OMP's own OpenAI-completions client.
+    const customStreamApi = "piFreeCustomStream" in provider && provider.piFreeCustomStream === true
+        ? `pi-free-${id}`
+        : undefined;
+    const mapModels = (list) => customStreamApi
+        ? list.map((model) => ({ ...model, api: customStreamApi }))
+        : list;
+    const models = [...mapModels(visible.getModels())];
     // 1. OAuth bridge: adapt native AuthInteraction login/refresh to OMP callbacks
     let oauth;
     const nativeOAuth = provider.auth?.oauth;
@@ -425,9 +449,12 @@ export function registerLegacyProviderFromNative(pi, provider) {
     const config = {
         name: provider.name ?? id,
         baseUrl: provider.baseUrl ?? "",
-        api: "openai-completions",
+        api: customStreamApi ?? "openai-completions",
         headers: provider.headers ?? undefined,
         models,
+        ...(customStreamApi && typeof provider.streamSimple === "function"
+            ? { streamSimple: provider.streamSimple }
+            : {}),
         ...(effectiveApiKey ? { apiKey: effectiveApiKey } : {}),
         ...(oauth ? { oauth } : {}),
     };
@@ -442,10 +469,10 @@ export function registerLegacyProviderFromNative(pi, provider) {
                         return true;
                     },
                 });
-                return provider.getModels();
+                return [...mapModels(visible.getModels())];
             }
             catch {
-                return provider.getModels();
+                return [...mapModels(visible.getModels())];
             }
         };
     }

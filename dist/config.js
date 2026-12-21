@@ -11,7 +11,7 @@
 import { chmodSync, copyFileSync, existsSync, readFileSync, statSync, } from "node:fs";
 import { withFileLock, writeFileAtomicSync } from "./lib/atomic-file.js";
 import { join } from "node:path";
-import { PROVIDER_ANYAPI, PROVIDER_BAI, PROVIDER_ORCAROUTER, PROVIDER_XKIRO, PROVIDER_INFERX, PROVIDER_AMD_TOKENLAB, PROVIDER_TRUSTEDROUTER, PROVIDER_CLINE, PROVIDER_FASTROUTER, PROVIDER_REQUESTY, PROVIDER_STEPFUN, PROVIDER_GMI, PROVIDER_AGNES, PROVIDER_KILO, PROVIDER_OLLAMA, PROVIDER_OPENCODE, PROVIDER_OPENCODE_FREE, PROVIDER_OPENROUTER, PROVIDER_ROUTEWAY, PROVIDER_OPENGATEWAY, PROVIDER_TOKENROUTER, PROVIDER_ZENMUX, PROVIDER_LLM7, PROVIDER_DEEPINFRA, PROVIDER_SAMBANOVA, PROVIDER_NOVITA, PROVIDER_VENICE, PROVIDER_INFRON, PROVIDER_MERGE, PROVIDER_COMMANDCODE, PROVIDER_UNOROUTER, PROVIDER_OPENFERENCE, } from "./constants.js";
+import { PROVIDER_ANYAPI, PROVIDER_BAI, PROVIDER_ORCAROUTER, PROVIDER_XKIRO, PROVIDER_INFERX, PROVIDER_AMD_TOKENLAB, PROVIDER_TRUSTEDROUTER, PROVIDER_CLINE, PROVIDER_FASTROUTER, PROVIDER_REQUESTY, PROVIDER_STEPFUN, PROVIDER_GMI, PROVIDER_AGNES, PROVIDER_KILO, PROVIDER_OLLAMA, PROVIDER_OPENCODE, PROVIDER_OPENCODE_FREE, PROVIDER_OPENROUTER, PROVIDER_ROUTEWAY, PROVIDER_OPENGATEWAY, PROVIDER_TOKENROUTER, PROVIDER_ZENMUX, PROVIDER_NOUS, PROVIDER_DEEPINFRA, PROVIDER_SAMBANOVA, PROVIDER_NOVITA, PROVIDER_VENICE, PROVIDER_INFRON, PROVIDER_MERGE, PROVIDER_COMMANDCODE, PROVIDER_UNOROUTER, PROVIDER_OPENFERENCE, } from "./constants.js";
 // SAFETY: This re-export is intentional — every provider module imports its
 // `PROVIDER_*` constant via `from "../../config.ts"` (see providers/kilo/kilo.ts,
 // providers/gmi/gmi.ts, etc.). Collapsing the import path into a single barrel
@@ -37,7 +37,6 @@ const CONFIG_TEMPLATE = {
     nvidia_api_key: "",
     ollama_api_key: "",
     zenmux_api_key: "",
-    llm7_api_key: "",
     deepinfra_api_key: "",
     sambanova_api_key: "",
     novita_api_key: "",
@@ -66,7 +65,7 @@ const CONFIG_TEMPLATE = {
     ollama_show_paid: false,
     cline_show_paid: false,
     zenmux_show_paid: false,
-    llm7_show_paid: false,
+    nous_show_paid: false,
     deepinfra_show_paid: false,
     sambanova_show_paid: false,
     novita_show_paid: false,
@@ -269,11 +268,16 @@ function resolveBool(envKey, fileVal) {
         return false;
     return fileVal === true;
 }
-const PROVIDER_META = [
+export const PROVIDER_META = [
     { id: PROVIDER_KILO, prefix: "KILO", showPaidKey: "kilo_show_paid" },
     { id: PROVIDER_CLINE, prefix: "CLINE", showPaidKey: "cline_show_paid" },
     { id: PROVIDER_ZENMUX, prefix: "ZENMUX", showPaidKey: "zenmux_show_paid" },
-    { id: PROVIDER_LLM7, prefix: "LLM7", showPaidKey: "llm7_show_paid" },
+    {
+        id: PROVIDER_NOUS,
+        prefix: "NOUS",
+        showPaidKey: "nous_show_paid",
+        keyless: true,
+    },
     {
         id: PROVIDER_DEEPINFRA,
         prefix: "DEEPINFRA",
@@ -495,9 +499,6 @@ export function getClineShowPaid() {
 export function getZenmuxShowPaid() {
     return resolveBool("ZENMUX_SHOW_PAID", loadConfigFile().zenmux_show_paid);
 }
-export function getLlm7ShowPaid() {
-    return resolveBool("LLM7_SHOW_PAID", loadConfigFile().llm7_show_paid);
-}
 export function getDeepinfraShowPaid() {
     // Default to the free-only view like every other public-catalog freemium
     // provider (Novita has the same trial-credit posture and defaults free).
@@ -595,9 +596,6 @@ export function getNvidiaApiKey() {
 }
 export function getZenmuxApiKey() {
     return resolve("ZENMUX_API_KEY", loadConfigFile().zenmux_api_key);
-}
-export function getLlm7ApiKey() {
-    return resolve("LLM7_API_KEY", loadConfigFile().llm7_api_key);
 }
 export function getDeepinfraApiKey() {
     return resolve("DEEPINFRA_TOKEN", loadConfigFile().deepinfra_api_key);
@@ -905,6 +903,21 @@ export async function updateConfig(updater) {
             });
         }
     });
+}
+/**
+ * Returns a Map of provider id → whether an API key is configured.
+ * Checks env var `${prefix}_API_KEY` and the corresponding config file field.
+ * Special cases (kilo, cline read from auth.json) are NOT handled here;
+ * the caller must override those entries using getKiloApiKey()/getClineApiKey().
+ */
+export function getAllApiKeyStatuses() {
+    const cfg = loadConfigFile();
+    return new Map(PROVIDER_META.map((m) => {
+        const envKey = `${m.prefix}_API_KEY`;
+        const cfgKey = `${m.id.replace(/-/g, "_")}_api_key`;
+        const val = process.env[envKey] ?? cfg[cfgKey];
+        return [m.id, Boolean(val?.trim())];
+    }));
 }
 // =============================================================================
 //# sourceMappingURL=config.js.map

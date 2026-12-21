@@ -26,13 +26,14 @@ import { logWireSignature } from "./lib/wire-signature.js";
 import { startModelCall, recordModelCall, getAllTelemetry, getProviderErrorCounts, getTelemetryPath, clearTelemetry, recordPiAiDiagnostics, } from "./lib/telemetry.js";
 import { describePiAiResolution } from "./lib/pi-ai-loader.js";
 import { applyGlobalFilter, getGlobalFreeOnly, getProviderRegistry, isFreeModel, registerWithGlobalToggle, } from "./lib/registry.js";
+import { openSettingsMenu } from "./lib/settings-menu.js";
 import { addOpenCodeFreeGateTools, registerGlobTool } from "./lib/glob-tool.js";
 import { setupOpenCodeReadiness } from "./lib/opencode-readiness.js";
 import { isStaleContextError, safeNotify, } from "./lib/stale-ctx.js";
 // Import unique provider extensions (only providers NOT built into pi)
 import cline from "./providers/cline/cline.js";
 import kilo from "./providers/kilo/kilo.js";
-import llm7 from "./providers/llm7/llm7.js";
+import nous from "./providers/nous/nous.js";
 import deepinfra from "./providers/deepinfra/deepinfra.js";
 import fastrouter from "./providers/fastrouter/fastrouter.js";
 import requesty from "./providers/requesty/requesty.js";
@@ -72,7 +73,7 @@ const UNIQUE_PROVIDERS = [
     ollama,
     cline,
     zenmux,
-    llm7,
+    nous,
     deepinfra,
     sambanova,
     novita,
@@ -114,6 +115,14 @@ const _logger = createLogger("pi-free");
  * pi.on() is additive with no unsubscribe API) from double-registering.
  */
 let handlersRegisteredFor;
+/**
+ * ExtensionAPI identity that provider fan-out was last registered for.
+ *
+ * Unlike commands, `registerProvider` may be additive or produce duplicate
+ * setup work; guard it on runner identity for the same reload semantics as
+ * `handlersRegisteredFor`.
+ */
+let providersRegisteredFor;
 // =============================================================================
 // Global Commands
 // =============================================================================
@@ -340,6 +349,13 @@ function setupGlobalCommands(pi) {
             ctx.ui.notify(formatStartupSummary(), "info");
         },
     });
+    // /pi-free-settings — TUI settings menu
+    pi.registerCommand("pi-free-settings", {
+        description: "Open the pi-free settings menu (providers, API keys, fallback)",
+        handler: async (_args, ctx) => {
+            await openSettingsMenu(ctx, pi);
+        },
+    });
 }
 // =============================================================================
 // Quota Monitoring
@@ -507,7 +523,6 @@ export default async function piFreeEntry(pi) {
         _logger.info("[pi-free] Skipping global handler registration (already registered for this runner)");
     }
     else {
-        handlersRegisteredFor = pi;
         // Start a fresh observability window before any provider session_start
         // handlers run. The handler is synchronous and never blocks Pi.
         pi.on("session_start", () => {
@@ -544,30 +559,40 @@ export default async function piFreeEntry(pi) {
         pi.on("before_agent_start", (event, ctx) => {
             addOpenCodeFreeGateTools(event, ctx.model?.provider);
         });
+        // Only now that every registration above succeeded is this runner
+        // marked as handled; a throw above must not permanently disable
+        // handler registration for a retry.
+        handlersRegisteredFor = pi;
     }
     endPhase("global-handlers");
-    // Time each provider setup individually so slow providers are visible in
-    // the startup summary. Native providers register network-free Provider
-    // objects here; Pi owns their model-store refresh lifecycle. timeProvider
-    // rethrows, so Promise.allSettled keeps its exact never-throws semantics.
-    startPhase("providers");
-    const providerSetups = UNIQUE_PROVIDERS.map((setup) => {
-        const name = (setup.name || "provider").replace(/Provider$/, "");
-        return timeProvider(name, () => setup(pi));
-    });
-    await Promise.allSettled(providerSetups);
-    endPhase("providers");
-    // Setup toggles for pi's built-in providers (e.g., OpenCode)
-    startPhase("built-in-toggles");
-    setupBuiltInProviderToggles(pi);
-    endPhase("built-in-toggles");
-    // Apply initial global filter if free-only mode is enabled
-    startPhase("global-filter");
-    if (globalFreeOnly) {
-        _logger.info("[pi-free] Applying initial free-only filter");
-        applyGlobalFilter(true);
+    if (providersRegisteredFor !== pi) {
+        providersRegisteredFor = pi;
+        // Time each provider setup individually so slow providers are visible in
+        // the startup summary. Native providers register network-free Provider
+        // objects here; Pi owns their model-store refresh lifecycle. timeProvider
+        // rethrows, so Promise.allSettled keeps its exact never-throws semantics.
+        startPhase("providers");
+        const providerSetups = UNIQUE_PROVIDERS.map((setup) => {
+            const name = (setup.name || "provider").replace(/Provider$/, "");
+            return timeProvider(name, () => setup(pi));
+        });
+        await Promise.allSettled(providerSetups);
+        endPhase("providers");
+        // Setup toggles for pi's built-in providers (e.g., OpenCode)
+        startPhase("built-in-toggles");
+        setupBuiltInProviderToggles(pi);
+        endPhase("built-in-toggles");
+        // Apply initial global filter if free-only mode is enabled
+        startPhase("global-filter");
+        if (globalFreeOnly) {
+            _logger.info("[pi-free] Applying initial free-only filter");
+            applyGlobalFilter(true);
+        }
+        endPhase("global-filter");
     }
-    endPhase("global-filter");
+    else {
+        _logger.info("[pi-free] Skipping provider registration (already registered for this runner)");
+    }
     // Finalize timing and emit the observability summary (best-effort).
     finalizeStartup();
     logStartupSummary();

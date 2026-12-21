@@ -11,21 +11,30 @@
  * factory so tests can drive commands without standing up the full
  * auto-fallback pipeline.
  */
-import { saveConfig } from "../../config.js";
+import { loadConfigFile, saveConfig } from "../../config.js";
 import { getAutoFallbackConfig } from "./config.js";
 export function registerAutoFallbackCommands(pi, deps) {
     pi.registerCommand("toggle-auto-fallback", {
         description: "Toggle automatic fallback to another free model when the current one errors",
         handler: async (_args, ctx) => {
-            const cfg = getAutoFallbackConfig();
-            const next = !cfg.enabled;
-            // Persist synchronously (saveConfig is async but the handler
-            // signature is async — we await it so the on-disk state matches
-            // the toast before the user takes another action).
-            await saveConfig({ auto_fallback: next });
-            ctx.ui.notify(next
+            const fileVal = loadConfigFile().auto_fallback;
+            const envVal = process.env["AUTO_FALLBACK"];
+            const currentFile = fileVal === true;
+            const next = !currentFile;
+            try {
+                await saveConfig({ auto_fallback: next });
+            }
+            catch (err) {
+                ctx.ui.notify(`Auto-fallback: could not save setting (${err instanceof Error ? err.message : String(err)})`, "error");
+                return;
+            }
+            const effectiveNext = envVal ? envVal === "true" : next;
+            ctx.ui.notify(effectiveNext
                 ? "Auto-fallback: ON — failing free models will be auto-switched"
                 : "Auto-fallback: OFF", "info");
+            if (envVal && effectiveNext !== next) {
+                ctx.ui.notify(`Note: AUTO_FALLBACK=${envVal} env override is active; file written but env takes precedence until restart`, "warning");
+            }
         },
     });
     pi.registerCommand("free-fallback-history", {

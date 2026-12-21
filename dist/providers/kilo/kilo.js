@@ -215,27 +215,31 @@ export default async function kiloProvider(pi) {
                 arguments: call.arguments,
             }));
             return {
-                ...msg,
-                content: [
-                    {
-                        type: "text",
-                        text: text.replace(/<tool>[\s\S]*?<\/tool>/g, "").trim() ||
-                            "(parsed tool calls)",
-                    },
-                    ...toolCalls,
-                ],
+                message: {
+                    ...msg,
+                    content: [
+                        {
+                            type: "text",
+                            text: text.replace(/<tool>[\s\S]*?<\/tool>/g, "").trim() ||
+                                "(parsed tool calls)",
+                        },
+                        ...toolCalls,
+                    ],
+                },
             };
         }
         // Can't parse - add a correction message to force retry
         // We rewrite the message to include a note about using proper tool calling
         return {
-            ...msg,
-            content: [
-                {
-                    type: "text",
-                    text: `${text}\n\n---\n[SYSTEM: You outputted XML tool calls instead of using the function calling API. Please use the native tool/function calling format with JSON arguments, not XML tags like <tool>.]`,
-                },
-            ],
+            message: {
+                ...msg,
+                content: [
+                    {
+                        type: "text",
+                        text: `${text}\n\n---\n[SYSTEM: You outputted XML tool calls instead of using the function calling API. Please use the native tool/function calling format with JSON arguments, not XML tags like <tool>.]`,
+                    },
+                ],
+            },
         };
     });
     registerNativeProviderRefresh(pi, PROVIDER_KILO);

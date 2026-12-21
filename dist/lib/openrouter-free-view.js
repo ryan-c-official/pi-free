@@ -29,10 +29,12 @@ import { toggleModelViewOverride } from "../config.js";
 import { PROVIDER_OPENROUTER } from "../constants.js";
 import { recordAction } from "./action-log.js";
 import { createLogger, withRunId } from "./logger.js";
+import { shouldUseLegacyProviderBridge } from "./native-provider.js";
 import { resolveModelView } from "./registry.js";
 import { wrapSessionStartHandler } from "./session-start-metrics.js";
 import { isStaleContextError } from "./stale-ctx.js";
 import { isChatModel } from "./types.js";
+const OPENROUTER_DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 const _logger = createLogger("openrouter-free-view");
 /**
  * Free on OpenRouter = zero prompt AND completion price AND published as
@@ -63,7 +65,16 @@ export function applyOpenRouterView(pi, source, view = resolveModelView(PROVIDER
     // per-model predicate makes re-filtering it a no-op, and the upsert
     // replaces the previous models. Under strict free-view rules an empty
     // result registers no models and hides the provider.
-    const models = readPiCatalog(source).filter((model) => !isChatModel(model) || isOpenRouterFreeModel(model));
+    const models = readPiCatalog(source)
+        .filter((model) => !isChatModel(model) || isOpenRouterFreeModel(model))
+        .map((model) => ({
+        ...model,
+        // SAFETY: AnyModel discriminates by api; every registered Pi model
+        // carries baseUrl at runtime even where the union type omits it.
+        baseUrl: "baseUrl" in model && typeof model.baseUrl === "string"
+            ? model.baseUrl
+            : OPENROUTER_DEFAULT_BASE_URL,
+    }));
     // No openrouter models found (e.g. OMP host, or openrouter not
     // configured): removing any stale overlay is correct; registering a
     // provider with no models and no baseUrl would throw on strict hosts.
@@ -71,9 +82,24 @@ export function applyOpenRouterView(pi, source, view = resolveModelView(PROVIDER
         removeOverlay(pi);
         return 0;
     }
-    pi.registerProvider(PROVIDER_OPENROUTER, {
-        models: models,
-    });
+    if (shouldUseLegacyProviderBridge(pi)) {
+        // Legacy hosts (Oh My Pi) validate every non-empty two-argument
+        // registration as a full custom provider: provider-level baseUrl plus
+        // an apiKey/oauth. Passing an apiKey would override OMP's own
+        // OpenRouter auth, so register an empty static list plus the
+        // dynamic fetcher instead — the host keeps its built-in auth and
+        // resolves the models through this manager. Toggle "all" unregisters
+        // the manager and restores the untouched built-in catalog.
+        pi.registerProvider(PROVIDER_OPENROUTER, {
+            name: "OpenRouter",
+            baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+            models: [],
+            fetchDynamicModels: async () => models,
+        });
+    }
+    else {
+        pi.registerProvider(PROVIDER_OPENROUTER, { models });
+    }
     overlayActive = true;
     return countChat(source);
 }
