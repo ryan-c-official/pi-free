@@ -37,7 +37,7 @@ index.ts                          ← Extension entry (piFreeEntry)
   ├─ lib/quota-monitor.ts         ← rate-limit headers → status bar
   ├─ lib/startup-timing.ts        ← startup/session-start timing
   ├─ lib/session-start-metrics.ts ← handler + detached-task timing
-  ├─ lib/settings-menu.ts         ← /pi-free-settings TUI (providers, API keys, fallback, global)
+  ├─ lib/settings-menu.ts         ← /pi-free-settings TUI (providers + view/key/hide, fallback, global)
   ├─ lib/ui/                      ← vendored workbench/panel/select UI layer (better-custom pattern)
   ├─ lib/health.ts                ← /pi-free-health report (credential-free)
   ├─ lib/logger.ts                ← structured logging (console + ~/.pi/free.log)
@@ -185,7 +185,7 @@ One rule (`resolveModelView` in `lib/registry.ts`): **explicit per-provider choi
 
 ## File Locations (User-Facing)
 
-- **Config:** `~/.pi/free.json` (auto-created) · **log:** `~/.pi/free.log` · **caches:** `~/.pi/provider-cache.json` (Ollama compat only), `~/.pi/agent/models-store.json` + `~/.pi/agent/auth.json` (Pi-owned native store/credentials). Auto-fallback blacklist is in-memory only.
+- **Config:** `~/.pi/free.json` (auto-created) · **log:** `~/.pi/free.log` · **caches:** `~/.pi/provider-cache.json` (Ollama compat only), `~/.pi/agent/models-store.json` + `~/.pi/agent/auth.json` (Pi-owned native store/credentials). On OMP, `readAuthJsonKey` also checks `PI_CODING_AGENT_DIR` or `~/.omp/agent/auth.json` after `~/.pi/agent/auth.json`. Auto-fallback blacklist is in-memory only.
 
 ---
 
@@ -254,6 +254,7 @@ Screen against these BEFORE writing code — each one cost a real incident:
 26. **A client-identity gate is not a quota, and an address is not an identity.** Every `opencode-free` free turn answered `429 FreeUsageLimitError` ("subscribe to OpenCode Go") while the CLI worked from the same machine, and rotating egress never helped: on 2026-11-26 the lane answered the legacy `User-Agent: opencode/<version>` form from every address tried, and reached the model for the CLI's own `opencode/<channel>/<version>/<name>` (`opencode/latest/2.4.2/cli`) with the remaining headers unchanged — the transport also matters, since node/undici with the corrected User-Agent 429'd at the minute Bun succeeded (#711). Screen: when an anonymous lane is refused, replay upstream's own client request and diff header set, transport and endpoint before blaming quota, then minimize to the single differing field (`x-opencode-project: global`, the deprecated `x-opencode-request` and the descending-ULID session id all still passed). Bump `OPENCODE_CLIENT_USER_AGENT` with the CLI, and do not bet on one form: two hours later the same address accepted both forms with the same body again, so the pinned identity follows the shipped client instead. Guards: `tests/opencode-session-integration.test.ts` and the real-Bun relay case in `tests/opencode-dispatch.test.ts` pin the shipped User-Agent.
 
   27. **A models-only overlay and a complete-catalog snapshot are host-specific contracts.** Oh My Pi's legacy two-arg `registerProvider` validates every non-empty model list as a full custom provider (provider-level `baseUrl` AND `apiKey`/`oauth`), and it never applies `filterModels`: the bridge must hand it the `withVisibleCatalog` view or `/toggle-*` re-registrations silently leave the old catalog in place. For the OpenRouter free overlay on that host, register an empty static list plus `fetchDynamicModels` (runtime model manager) so the host keeps its own OpenRouter auth; passing a sentinel `apiKey` would shadow OAuth. Stock Pi keeps the models-only overlay. Guards: `tests/omp-bridge.test.ts`.
+28. **A legacy-host registration gate needs a sentinel when no real credential exists.** OMP's `runtime-register` path requires `apiKey` or `oauthConfigured` even for anonymous providers; omitting both throws and kills the extension. Guard every legacy `registerProvider(id, config)` call in the same way: when `legacyHost && models.length > 0 && apiKey === undefined && !oauth`, supply `apiKey: "pi-free-anonymous"`. The sentinel satisfies OMP's gate; `streamSimple` overrides it at request time (convention 15). Covered by: `lib/built-in-toggle.ts` `createProviderState`, `lib/native-provider.ts` `registerLegacyProviderFromNative`.
 
 ## Standing Invariants
 
@@ -283,7 +284,7 @@ Screen against these BEFORE writing code — each one cost a real incident:
 | Command | Scope | Description |
 | -------------------- | ------------ | ------------------------------------------ |
 | `/toggle-free`, `/free-providers`, `/free-startup`, `/pi-free-health` | Global | Free-mode toggle, counts, startup timing, diagnostics |
-| `/pi-free-settings` | Global | TUI settings menu: providers (view + API key), fallback, global |
+| `/pi-free-settings` | Global | Open the pi-free settings menu (providers: view, API key, hide/show; fallback; global) |
 | `/toggle-auto-fallback`, `/free-fallback-history`, `/reset-fallback-blacklist` | Global | Fallback toggle, switch log, clear bans |
 | `/free-infron-retry` | Infron | Credential-free cooldown lifecycle counters and phase |
 | `/free-telemetry`, `/clear-free-telemetry` | Global | Local performance data, clear it |

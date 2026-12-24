@@ -2,9 +2,9 @@
  * Interactive TUI settings menu for pi-free.
  *
  * Three pages share one workbench component:
- *   Providers — per-provider view override + API key entry
+ *   Providers — per-provider view, API key, key clearing and visibility
  *   Fallback  — auto-fallback behaviour
- *   Global    — free-only default and host compat flag
+ *   Global    — free-only default, host compat flag and config location
  *
  * Navigation is a small state machine: each page returns "back"/"close"
  * (or "fallback"/"global" from the providers page) and the main loop
@@ -13,31 +13,66 @@
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
+	clearModelViewOverrides,
 	getAllApiKeyStatuses,
 	getKiloApiKey,
 	getClineApiKey,
+	isProviderHidden,
 	saveConfig,
 	setModelViewOverride,
+	setProvidersHidden,
+	setProviderHidden,
 	loadConfigFile,
 	PROVIDER_META,
 	PROVIDER_CLINE,
 	PROVIDER_KILO,
 } from "../config.ts";
 import {
+	PROVIDER_OPENCODE,
+	PROVIDER_OPENCODE_FREE,
+	PROVIDER_OPENROUTER,
+} from "../constants.ts";
+import {
 	applyGlobalFilter,
 	getGlobalFreeOnly,
 	resolveModelView,
 } from "./registry.ts";
+import { createLogger } from "./logger.ts";
+import { applyOpenRouterView } from "./openrouter-free-view.ts";
 import type { CommandContext, SelectItem, DetailField } from "./ui/types.ts";
+import { panelConfirm } from "./ui/panel.ts";
 import { showWorkbench, workbenchState } from "./ui/workbench.ts";
 
+const _logger = createLogger("settings-menu");
+
 /**
- * Re-apply the current global view to every registered provider.
+ * Re-apply the current global view to every registered provider, and to
+ * Pi's OpenRouter overlay: it is outside the provider registry, so skipping
+ * it made a saved OpenRouter view look applied when it was not.
  * ProviderEntry is not exported by registry.ts, so this is the only
  * safe "re-register all" equivalent.
  */
-function reRegisterAll(): void {
+function reRegisterAll(ctx: CommandContext, pi: ExtensionAPI): void {
 	applyGlobalFilter(getGlobalFreeOnly());
+	try {
+		applyOpenRouterView(pi, ctx.modelRegistry);
+	} catch (error) {
+		// Best-effort like every other menu side effect: a dead session must
+		// not reject the edit that already persisted.
+		_logger.warn("settings: OpenRouter view not re-applied", {
+			error: error instanceof Error ? error.message : String(error),
+		});
+	}
+}
+
+/**
+ * Providers the Hide/Show bulk actions may touch. Host-managed ids never read
+ * the `id/*` marker, so writing it there was dead config.
+ */
+function piFreeProviderIds(): string[] {
+	return PROVIDER_META.map((m) => m.id).filter(
+		(id) => !HOST_MANAGED_PROVIDERS.has(id),
+	);
 }
 
 function providerLabel(id: string): string {
@@ -47,17 +82,41 @@ function providerLabel(id: string): string {
 		.join(" ");
 }
 
-async function showProvidersPage(
-	ctx: CommandContext,
-): Promise<"fallback" | "global" | "close"> {
-	const keyStatuses = getAllApiKeyStatuses();
-	keyStatuses.set(PROVIDER_KILO, Boolean(getKiloApiKey()));
-	keyStatuses.set(PROVIDER_CLINE, Boolean(getClineApiKey()));
+/** Config key holding a provider's API key, e.g. "ollama" → ollama_api_key. */
+function apiKeyConfigKey(id: string): string {
+	const meta = PROVIDER_META.find((m) => m.id === id);
+	if (!meta) return `${id}_api_key`;
+	return (meta.configKey ?? `${meta.prefix.toLowerCase()}_api_key`) as string;
+}
 
-	const buildItems = (): SelectItem[] =>
-		PROVIDER_META.map((m) => {
+/**
+ * Fresh key status per provider. Kilo and Cline resolve through OAuth
+ * (auth.json) on top of the plain config/env lookup, so they are overridden
+ * here; every other provider follows getAllApiKeyStatuses().
+ */
+function apiKeyStatuses(): Map<string, boolean> {
+	const statuses = getAllApiKeyStatuses();
+	statuses.set(PROVIDER_KILO, Boolean(getKiloApiKey()));
+	statuses.set(PROVIDER_CLINE, Boolean(getClineApiKey()));
+	return statuses;
+}
+
+const HOST_MANAGED_PROVIDERS = new Set([
+	PROVIDER_OPENCODE,
+	PROVIDER_OPENCODE_FREE,
+	PROVIDER_OPENROUTER,
+]);
+
+export async function showProvidersPage(
+	ctx: CommandContext,
+	pi: ExtensionAPI,
+): Promise<"fallback" | "global" | "close"> {
+	const buildItems = (): SelectItem[] => {
+		const statuses = apiKeyStatuses();
+		return PROVIDER_META.map((m) => {
 			const view = resolveModelView(m.id);
-			const hasKey = keyStatuses.get(m.id) ?? false;
+			const hasKey = statuses.get(m.id) ?? false;
+			const hidden = isProviderHidden(m.id);
 			const fields: DetailField[] = [
 				{
 					label: "View",
@@ -73,22 +132,64 @@ async function showProvidersPage(
 						],
 					},
 				} satisfies DetailField,
+				...(!HOST_MANAGED_PROVIDERS.has(m.id)
+					? [
+							{
+								label: "API Key",
+								value: hasKey ? "set (masked)" : "not set",
+								source: "config" as const,
+								action: "api_key",
+								editor: {
+									kind: "text" as const,
+									value: "",
+									placeholder: "paste key — stored in ~/.pi/free.json",
+								},
+							} satisfies DetailField,
+						]
+					: [
+							{
+								label: "API Key",
+								value: "managed by host (/login)",
+								source: "info" as const,
+							} satisfies DetailField,
+						]),
 			];
-			fields.push({
-				label: "API Key",
-				value: hasKey ? "set (masked)" : "not set",
-				action: "api_key",
-				editor: {
-					kind: "text" as const,
-					value: "",
-					placeholder: "paste key — stored in ~/.pi/free.json",
-				},
-			} satisfies DetailField);
+			if (hasKey && !HOST_MANAGED_PROVIDERS.has(m.id)) {
+				fields.push({
+					label: "Clear Key",
+					value: "keeps the stored key",
+					action: "clear_key",
+					editor: {
+						kind: "choice" as const,
+						value: "keep",
+						choices: [
+							{ value: "keep", label: "Keep" },
+							{ value: "yes", label: "Clear" },
+						],
+					},
+				} satisfies DetailField);
+			}
+			if (!HOST_MANAGED_PROVIDERS.has(m.id)) {
+				fields.push({
+					label: "Hidden",
+					value: hidden ? "hidden" : "visible",
+					source: "config",
+					action: "hidden",
+					editor: {
+						kind: "choice" as const,
+						value: hidden ? "hide" : "show",
+						choices: [
+							{ value: "show", label: "Show" },
+							{ value: "hide", label: "Hide" },
+						],
+					},
+				} satisfies DetailField);
+			}
 			return {
 				value: m.id,
 				label: providerLabel(m.id),
-				suffix: view,
-				tag: hasKey ? "🔑" : "",
+				suffix: hidden ? "hidden" : view,
+				tag: hasKey ? "🔑" : "🆓",
 				details: [
 					{
 						title: "Settings",
@@ -97,38 +198,58 @@ async function showProvidersPage(
 				],
 			} satisfies SelectItem;
 		});
+	};
 
-	let items = buildItems();
-	const state = workbenchState(items[0]?.value);
+	const state = workbenchState(buildItems()[0]?.value);
 
 	while (true) {
 		const result = await showWorkbench(ctx, {
 			title: "pi-free — Providers",
-			items,
+			items: buildItems,
 			state,
 			actions: () => [
 				{ id: "fallback", label: "Fallback settings", key: "f" },
 				{ id: "global", label: "Global settings", key: "g" },
+				{
+					id: "toggle_hidden",
+					label: "Toggle hidden",
+					key: "t",
+					disabled: HOST_MANAGED_PROVIDERS.has(state.value ?? ""),
+				},
+				{ id: "hide_all", label: "Hide all", key: "h" },
+				{ id: "show_all", label: "Show all", key: "s" },
 				{ id: "close", label: "Close" },
 			],
 			onEdit: async (item, field, value) => {
 				if (field.action === "view") {
 					await setModelViewOverride(item.value, value as "free" | "all");
-					reRegisterAll();
-					items = buildItems();
+					reRegisterAll(ctx, pi);
 					return undefined;
 				}
 				if (field.action === "api_key") {
+					// Empty submission keeps the stored key: the editor never
+					// displays it, so a blank field is not a delete.
 					if (!value.trim()) return undefined;
-					// Look up the meta entry for this provider
-					const meta = PROVIDER_META.find((m2) => m2.id === item.value);
-					if (!meta) return undefined;
-					const key = `${meta.prefix.toLowerCase()}_api_key`;
+					const key = apiKeyConfigKey(item.value);
 					await saveConfig({
 						[key]: value.trim(),
 					} as Parameters<typeof saveConfig>[0]);
-					keyStatuses.set(item.value, true);
-					items = buildItems();
+					reRegisterAll(ctx, pi);
+					return undefined;
+				}
+				if (field.action === "clear_key") {
+					if (value !== "yes") return undefined;
+					const key = apiKeyConfigKey(item.value);
+					await saveConfig({
+						[key]: "",
+					} as Parameters<typeof saveConfig>[0]);
+					reRegisterAll(ctx, pi);
+					return undefined;
+				}
+				if (field.action === "hidden") {
+					if (value !== "hide" && value !== "show") return undefined;
+					await setProviderHidden(item.value, value === "hide");
+					reRegisterAll(ctx, pi);
 					return undefined;
 				}
 				return undefined;
@@ -138,6 +259,39 @@ async function showProvidersPage(
 		if (!result || result.action === "close") return "close";
 		if (result.action === "fallback") return "fallback";
 		if (result.action === "global") return "global";
+		if (
+			result.action === "toggle_hidden" &&
+			result.value &&
+			!HOST_MANAGED_PROVIDERS.has(result.value)
+		) {
+			await setProviderHidden(result.value, !isProviderHidden(result.value));
+			reRegisterAll(ctx, pi);
+			continue;
+		}
+		if (result.action === "hide_all") {
+			const ok = await panelConfirm(
+				ctx,
+				"Hide all providers",
+				"Hide every model of every pi-free provider? /model will show none of them until you show them again.",
+			);
+			if (ok) {
+				await setProvidersHidden(piFreeProviderIds(), true);
+				reRegisterAll(ctx, pi);
+			}
+			continue;
+		}
+		if (result.action === "show_all") {
+			const ok = await panelConfirm(
+				ctx,
+				"Show all providers",
+				"Show every model of every pi-free provider again?",
+			);
+			if (ok) {
+				await setProvidersHidden(piFreeProviderIds(), false);
+				reRegisterAll(ctx, pi);
+			}
+			continue;
+		}
 		// "choose" or other actions — stay on page
 	}
 }
@@ -192,7 +346,10 @@ async function showFallbackPage(
 						{ value: "silent", label: "Silent" },
 						{ value: "toast", label: "Toast" },
 						{ value: "status_bar", label: "Status bar" },
-						{ value: "both", label: "Toast + status bar" },
+						{
+							value: "both",
+							label: "Toast + status bar",
+						},
 					],
 				},
 			},
@@ -303,6 +460,11 @@ async function showGlobalPage(ctx: CommandContext): Promise<"back" | "close"> {
 					],
 				},
 			},
+			{
+				label: "Config file",
+				value: "~/.pi/free.json",
+				source: "info",
+			},
 		];
 
 		const items: SelectItem[] = [
@@ -328,6 +490,9 @@ async function showGlobalPage(ctx: CommandContext): Promise<"back" | "close"> {
 				if (!action) return undefined;
 				const bool = value === "on";
 				if (action === "free_only") {
+					// Same rule as /toggle-free: explicit per-provider choices
+					// must not keep fighting the new global default (#510).
+					await clearModelViewOverrides();
 					await saveConfig({ free_only: bool });
 					applyGlobalFilter(bool);
 				} else {
@@ -347,12 +512,12 @@ async function showGlobalPage(ctx: CommandContext): Promise<"back" | "close"> {
 /** Entry point registered as /pi-free-settings. */
 export async function openSettingsMenu(
 	ctx: CommandContext,
-	_pi: ExtensionAPI,
+	pi: ExtensionAPI,
 ): Promise<void> {
 	let page: "providers" | "fallback" | "global" = "providers";
 	while (true) {
 		if (page === "providers") {
-			const nav = await showProvidersPage(ctx);
+			const nav = await showProvidersPage(ctx, pi);
 			if (nav === "close") return;
 			page = nav;
 		} else if (page === "fallback") {

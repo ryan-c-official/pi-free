@@ -1,5 +1,4 @@
 // @ts-nocheck
-import { Key } from "../../vendor/pi-tui/index.ts";
 import type { CommandContext, ProbeItem, SelectItem } from "./types.ts";
 import { showWorkbench, workbenchState } from "./workbench.ts";
 

@@ -13,7 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **OMP compat crash**: `opencode-free` registration now supplies an inert `"pi-free-anonymous"` sentinel apiKey on legacy hosts (OMP) when no real credential exists, satisfying OMP's `runtime-register` gate that requires `apiKey` or `oauth` (#OMP-1).
+- **OMP auth.json**: `readAuthJsonKey` now also checks `PI_CODING_AGENT_DIR` env or `~/.omp/agent/auth.json` after `~/.pi/agent/auth.json`, so keys stored via OMP's credential store are found.
+- **Hidden providers now effective for opencode-free**: `built-in-toggle` `currentModels()` now applies `applyHidden(..., config.id)`, so hiding `opencode-free` from the settings menu actually removes it from `/model`.
 - **Nous Portal is keyed: the anonymous welcome tier is retired upstream** — `welcome-api.nousresearch.com` now answers `403 welcome-api is only intended for fresh Hermes Agent installs` to every non-Hermes install, and an anonymous portal JWT is refused by the paid host with `400 Anonymous accounts must use …`, so the mint/exchange/428-challenge machinery could never complete a turn. `nous` is now a normal keyed portal provider plus a real catalog: the retired `nous-anon.json` credential file, the anonymous placeholder key and the browser-challenge handling are gone, and auth resolves undefined without a key so Pi hides the provider (#697).
+
+### Changed
+- **Settings menu expanded**: `/pi-free-settings` providers page now shows per-provider hide/show toggle, key clear action, and bulk hide-all/show-all with confirmation. Host-managed providers (`opencode`, `opencode-free`, `openrouter`) display read-only "managed by host (/login)" instead of an editable key field.
+- **Sentinel renamed**: `"placeholder"` → `"pi-free-anonymous"` in `lib/native-provider.ts` for clarity.
 
 ### Removed
 

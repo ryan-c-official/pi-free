@@ -443,6 +443,9 @@ describe("Utility Functions", () => {
 			await expect(
 				fetchWithRetry("https://api.example.com/data", {}),
 			).rejects.toThrow("Rate limited (429)");
+			// Fails before the fix: the throw sat inside the try, so its own
+			// catch slept and retried, hammering a rate-limited gateway.
+			expect(globalThis.fetch).toHaveBeenCalledTimes(1);
 		});
 
 		it("should throw after max retries", async () => {

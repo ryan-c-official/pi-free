@@ -230,7 +230,7 @@ describe("registerNativeProvider (#557)", () => {
 		expect(config.models).toHaveLength(2);
 		// No auth anywhere: inert sentinel satisfies the host's registration
 		// gate without putting a real credential anywhere.
-		expect(config.apiKey).toBe("placeholder");
+		expect(config.apiKey).toBe("pi-free-anonymous");
 		expect(config.oauth).toBeUndefined();
 	});
 

@@ -19,7 +19,7 @@ import { basename, join, resolve, sep } from "node:path";
  * (set by tests and various cross-platform tooling) and fall back to
  * `USERPROFILE` and then to `node:os.homedir()`.
  */
-function resolveHomeDir(): string {
+export function resolveHomeDir(): string {
 	if (process.env.HOME) return process.env.HOME;
 	if (process.env.USERPROFILE) return process.env.USERPROFILE;
 	return _nodeHomedir();

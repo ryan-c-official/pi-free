@@ -65,7 +65,7 @@ import {
 // ./constants.ts directly.
 export { PROVIDER_CLINE, PROVIDER_KILO } from "./constants.ts";
 import { createLogger } from "./lib/logger.ts";
-import { ensureDir, PI_DATA_DIR } from "./lib/paths.ts";
+import { ensureDir, PI_DATA_DIR, resolveHomeDir } from "./lib/paths.ts";
 
 /**
  * JSON.parse reviver that strips prototype-pollution payloads.
@@ -304,6 +304,7 @@ function ensureConfigFile(): void {
 			try {
 				existing = JSON.parse(
 					readFileSync(CONFIG_PATH, "utf8"),
+					safeJsonReviver,
 				) as PiFreeConfig;
 			} catch {
 				// File exists but is corrupt — back it up and write a fresh
@@ -472,6 +473,12 @@ export interface ProviderMeta {
 	id: string;
 	/** Env var prefix, e.g. "KILO" => KILO_SHOW_PAID and KILO_API_KEY */
 	prefix: string;
+	/**
+	 * Env var holding the key when it is not `${prefix}_API_KEY` and the
+	 * config field when it is not `${prefix.toLowerCase()}_api_key`.
+	 */
+	envKey?: string;
+	configKey?: keyof PiFreeConfig;
 	/** Typed accessor returning the show_paid value from PiFreeConfig */
 	showPaidKey: keyof PiFreeConfig;
 }
@@ -484,6 +491,7 @@ export const PROVIDER_META: readonly ProviderMeta[] = [
 	{
 		id: PROVIDER_DEEPINFRA,
 		prefix: "DEEPINFRA",
+		envKey: "DEEPINFRA_TOKEN",
 		showPaidKey: "deepinfra_show_paid",
 	},
 	{
@@ -498,6 +506,7 @@ export const PROVIDER_META: readonly ProviderMeta[] = [
 	{
 		id: PROVIDER_COMMANDCODE,
 		prefix: "COMMANDCODE",
+		envKey: "COMMAND_CODE_API_KEY",
 		showPaidKey: "commandcode_show_paid",
 	},
 	{
@@ -569,7 +578,12 @@ export const PROVIDER_META: readonly ProviderMeta[] = [
 		prefix: "AGNES",
 		showPaidKey: "agnes_show_paid",
 	},
-	{ id: PROVIDER_OLLAMA, prefix: "OLLAMA", showPaidKey: "ollama_show_paid" },
+	{
+		id: PROVIDER_OLLAMA,
+		prefix: "OLLAMA",
+		configKey: "ollama_api_key",
+		showPaidKey: "ollama_show_paid",
+	},
 	{
 		id: PROVIDER_OPENCODE,
 		prefix: "OPENCODE",
@@ -1016,7 +1030,10 @@ export function getUnoRouterApiKey(): string | undefined {
 }
 
 export function getUnoRouterShowPaid(): boolean {
-	return resolveBool("UNOROUTER_SHOW_PAID", loadConfigFile().unorouter_show_paid);
+	return resolveBool(
+		"UNOROUTER_SHOW_PAID",
+		loadConfigFile().unorouter_show_paid,
+	);
 }
 
 export function getOpenferenceApiKey(): string | undefined {
@@ -1029,7 +1046,6 @@ export function getOpenferenceShowPaid(): boolean {
 		loadConfigFile().openference_show_paid,
 	);
 }
-
 
 export function getKiloApiKey(): string | undefined {
 	return resolve("KILO_API_KEY", loadConfigFile().kilo_api_key);
@@ -1056,20 +1072,41 @@ function readAuthJsonKey(
 	const envVal = process.env[envVar];
 	if (envVal) return envVal;
 
-	// Check auth.json
-	try {
-		const authPath = join(PI_DATA_DIR, "agent", "auth.json");
-		if (!existsSync(authPath)) return undefined;
-		const raw = readFileSync(authPath, "utf8");
-		const auth = JSON.parse(raw, safeJsonReviver) as Record<
-			string,
-			{ type?: string; key?: string }
-		>;
-		const entry = auth[providerId];
-		if (entry?.key?.trim()) return entry.key;
-	} catch {
-		// auth.json missing or corrupt — silently skip
+	const tryPath = (authPath: string): string | undefined => {
+		try {
+			if (!existsSync(authPath)) return undefined;
+			const raw = readFileSync(authPath, "utf8");
+			const auth = JSON.parse(raw, safeJsonReviver) as Record<
+				string,
+				{ type?: string; key?: string }
+			>;
+			const entry = auth[providerId];
+			if (entry?.key?.trim()) return entry.key;
+		} catch {
+			// auth.json missing or corrupt — silently skip
+		}
+		return undefined;
+	};
+
+	const piAuthPath = join(PI_DATA_DIR, "agent", "auth.json");
+	const found = tryPath(piAuthPath);
+	if (found) return found;
+
+	// On OMP the agent dir differs from ~/.pi/agent; try it too.
+	// Use PI_CODING_AGENT_DIR env (set by all hosts) first, then the OMP default.
+	const hostAgentDir =
+		process.env.PI_CODING_AGENT_DIR ||
+		(existsSync(join(resolveHomeDir(), ".omp", "agent"))
+			? join(resolveHomeDir(), ".omp", "agent")
+			: null);
+	if (hostAgentDir) {
+		const hostAuthPath = join(hostAgentDir, "auth.json");
+		if (hostAuthPath !== piAuthPath) {
+			const hostFound = tryPath(hostAuthPath);
+			if (hostFound) return hostFound;
+		}
 	}
+
 	return undefined;
 }
 
@@ -1163,6 +1200,30 @@ export async function setProviderHidden(
 		return { hidden_models: Array.from(existing) };
 	});
 	return hidden;
+}
+
+/**
+ * Hide or show every model of several providers in ONE locked write. The
+ * per-provider loop took one cross-process lock, one fsync and one whole-file
+ * rewrite each, which stalled the TUI on "hide all" and half-applied if the
+ * menu closed mid-loop.
+ */
+export async function setProvidersHidden(
+	providerIds: Iterable<string>,
+	hidden: boolean,
+): Promise<void> {
+	const markers = Array.from(providerIds, (id) => `${id}/*`);
+	await updateConfig((current) => {
+		const existing = new Set(current.hidden_models ?? []);
+		for (const marker of markers) {
+			if (hidden) {
+				existing.add(marker);
+			} else {
+				existing.delete(marker);
+			}
+		}
+		return { hidden_models: Array.from(existing) };
+	});
 }
 
 export async function saveConfig(updates: ConfigPatch): Promise<void> {
@@ -1286,6 +1347,22 @@ export async function updateConfig(
 }
 
 /**
+ * The key a provider's getter would resolve, without resolving it: env wins
+ * over the config field. Shared by `getAllApiKeyStatuses` and the settings
+ * menu so neither drifts from the per-provider getters.
+ */
+export function readProviderApiKey(
+	meta: ProviderMeta,
+	cfg: PiFreeConfig = loadConfigFile(),
+): string | undefined {
+	const envKey = meta.envKey ?? `${meta.prefix}_API_KEY`;
+	const configKey =
+		meta.configKey ??
+		(`${meta.prefix.toLowerCase()}_api_key` as keyof PiFreeConfig);
+	return process.env[envKey] ?? (cfg[configKey] as string | undefined);
+}
+
+/**
  * Returns a Map of provider id → whether an API key is configured.
  * Checks env var `${prefix}_API_KEY` and the corresponding config file field.
  * Special cases (kilo, cline read from auth.json) are NOT handled here;
@@ -1295,9 +1372,7 @@ export function getAllApiKeyStatuses(): Map<string, boolean> {
 	const cfg = loadConfigFile();
 	return new Map(
 		PROVIDER_META.map((m) => {
-			const envKey = `${m.prefix}_API_KEY`;
-			const cfgKey = `${m.id.replace(/-/g, "_")}_api_key` as keyof typeof cfg;
-			const val = process.env[envKey] ?? (cfg[cfgKey] as string | undefined);
+			const val = readProviderApiKey(m, cfg);
 			return [m.id, Boolean(val?.trim())];
 		}),
 	);

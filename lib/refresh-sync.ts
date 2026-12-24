@@ -42,6 +42,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { writeFileAtomicSync } from "./atomic-file.ts";
 import { resolveSafeDataFile } from "./paths.ts";
 
 export const SYNC_TTL_ENV = "PI_FREE_SYNC_TTL_MS";
@@ -166,7 +167,9 @@ export function writeRefreshSyncState(
 ): void {
 	try {
 		mkdirSync(dirname(statePath), { recursive: true });
-		writeFileSync(statePath, `${JSON.stringify(state)}\n`, "utf8");
+		// Atomic: a torn read is treated as "no state", which forces an
+		// immediate fetch, so a half-written file must never be visible.
+		writeFileAtomicSync(statePath, `${JSON.stringify(state)}\n`);
 	} catch {
 		// best-effort by design — see readRefreshSyncState fail-open rule
 	}

@@ -111,10 +111,10 @@ export interface AutoFallbackHandle {
 
 export function createAutoFallback(): AutoFallbackHandle {
 	// Fresh state on each createAutoFallback() call (extension reload).
-	const cfg = getAutoFallbackConfig();
+	const initialCfg = getAutoFallbackConfig();
 	const blacklist: Blacklist = createBlacklist({
-		ttlMs: cfg.blacklistTtlMs,
-		maxStrikes: cfg.blacklistMaxStrikes,
+		ttlMs: initialCfg.blacklistTtlMs,
+		maxStrikes: initialCfg.blacklistMaxStrikes,
 	});
 	const history: HistoryEntry[] = [];
 	let preFallbackModel: { provider: string; modelId: string } | null = null;

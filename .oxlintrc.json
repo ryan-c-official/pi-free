@@ -17,5 +17,5 @@
 		"no-array-sort": "allow",
 		"no-array-reverse": "allow"
 	},
-	"ignorePatterns": ["dist/", "coverage/", ".smoke-artifacts/"]
+	"ignorePatterns": ["dist/", "coverage/", ".smoke-artifacts/", "vendor/"]
 }

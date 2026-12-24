@@ -78,6 +78,8 @@ vi.mock("../config.ts", () => ({
 	setModelViewOverride: (...args: unknown[]) =>
 		mockSetModelViewOverride(...args),
 	saveConfig: (...args: unknown[]) => mockSaveConfig(...args),
+	isOhMyPiCompat: () => false,
+	applyHidden: (models: unknown[]) => models,
 }));
 
 vi.mock("../lib/registry.ts", () => ({
