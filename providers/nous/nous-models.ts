@@ -42,7 +42,7 @@ function isChatRow(row: OpenRouterCatalogRow): boolean {
 	if (!textOutput) return false;
 	// Generators can advertise text among their outputs; only a pure-text
 	// output is the interactive chat surface.
-	return output.length === 0 || output.every((mod) => mod === "text");
+	return output.every((mod) => mod === "text");
 }
 
 function positiveLimit(value: unknown): number | undefined {
@@ -69,7 +69,8 @@ export async function fetchNousModels(
 			if (!isChatRow(row)) return undefined;
 			return {
 				...row,
-				context_length: positiveLimit(row.context_length) ?? FALLBACK_CONTEXT_WINDOW,
+				context_length:
+					positiveLimit(row.context_length) ?? FALLBACK_CONTEXT_WINDOW,
 				max_completion_tokens:
 					positiveLimit(row.max_completion_tokens) ??
 					positiveLimit(row.top_provider?.max_completion_tokens) ??

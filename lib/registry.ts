@@ -6,7 +6,7 @@
  */
 
 import type { ProviderModelConfig } from "@earendil-works/pi-coding-agent";
-import { getFreeOnly, getModelViewOverride, saveConfig } from "../config.ts";
+import { getFreeOnly, getModelViewOverride } from "../config.ts";
 import { createLogger } from "./logger.ts";
 
 const _logger = createLogger("pi-free");
@@ -271,9 +271,9 @@ function applyFilterToProvider(providerId: string, entry: ProviderEntry): void {
 	}
 }
 
+/** Callers persist `free_only` themselves; this only re-filters in memory. */
 export function applyGlobalFilter(freeOnly: boolean): void {
 	globalFreeOnly = freeOnly;
-	void saveConfig({ free_only: freeOnly });
 
 	for (const [providerId, entry] of providerRegistry) {
 		try {

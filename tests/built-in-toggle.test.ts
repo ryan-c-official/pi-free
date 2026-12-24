@@ -40,6 +40,8 @@ vi.mock("../config.ts", () => ({
 			? "all"
 			: "free",
 	saveConfig: (...args: unknown[]) => mockSaveConfig(...args),
+	isOhMyPiCompat: () => false,
+	applyHidden: (models: unknown[]) => models,
 }));
 
 /** Legacy explicit-true pref backing the resolveModelView mock below. */

@@ -217,7 +217,10 @@ export async function withFileLock<T>(
 		}
 	} finally {
 		releaseChain();
-		if (_chains.get(lockDir) === current) _chains.delete(lockDir);
+		// Delete our own entry, not a comparison against the stored chain
+		// (which is `previous.then(...)`, never `current`): that test was
+		// always false, so every lock path leaked a map entry.
+		_chains.delete(lockDir);
 	}
 }
 

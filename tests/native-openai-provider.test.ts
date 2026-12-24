@@ -413,7 +413,9 @@ describe("createNativeOpenAIProvider", () => {
 			context: { modelRegistry: { refresh: typeof refresh } },
 		) => Promise<void>;
 		await sessionHandler({}, { modelRegistry: { refresh } });
-		expect(refresh).toHaveBeenCalledOnce();
+		// The nudge is detached by design (it must not block session_start),
+		// so settle the fire-and-forget round before asserting on it.
+		await vi.waitFor(() => expect(refresh).toHaveBeenCalledOnce());
 	});
 
 	it("suppresses expected abort errors without logging a failure (#419)", async () => {

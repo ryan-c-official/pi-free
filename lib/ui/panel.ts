@@ -8,6 +8,7 @@ export function panelHeight(terminalRows: number): number {
 	return Math.max(1, Math.min(Math.max(1, terminalRows - 4), Math.max(20, Math.min(30, Math.floor(terminalRows / 2)))));
 }
 
+// oxlint-disable-next-line eslint/no-control-regex -- sanitizes terminal control bytes out of untrusted panel text
 const safe = (text: string) => String(text).replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, " ");
 const wrapped = (text: string, width: number) => safe(text).split("\n").flatMap((line) => line ? wrapTextWithAnsi(line, width) : [""]);
 type Theme = CommandContext["ui"]["theme"];

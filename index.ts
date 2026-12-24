@@ -26,6 +26,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	clearModelViewOverrides,
 	isProviderHidden,
+	saveConfig,
 	setProviderHidden,
 } from "./config.ts";
 import { setupBuiltInProviderToggles } from "./lib/built-in-toggle.ts";
@@ -196,6 +197,7 @@ function setupGlobalCommands(pi: ExtensionAPI) {
 		// the new global default — a stale explicit choice must not keep
 		// fighting the global flag on every new session (#510).
 		await clearModelViewOverrides();
+		await saveConfig({ free_only: next });
 		applyGlobalFilter(next);
 		// Pi's built-in OpenRouter is not in the provider registry (it is
 		// Pi's provider, not a pi-free one); switch its filter-only view too.
@@ -477,7 +479,8 @@ function setupGlobalCommands(pi: ExtensionAPI) {
 
 	// /pi-free-settings — TUI settings menu
 	pi.registerCommand("pi-free-settings", {
-		description: "Open the pi-free settings menu (providers, API keys, fallback)",
+		description:
+			"Open the pi-free settings menu (providers, API keys, fallback)",
 		handler: async (_args, ctx) => {
 			await openSettingsMenu(ctx, pi);
 		},

@@ -40,6 +40,7 @@ type Options = {
 };
 type Editing = { row: SelectItem; field: DetailField; input?: Input; choice: number; replace: boolean; error?: string };
 
+// oxlint-disable-next-line eslint/no-control-regex -- classifies raw terminal input, which carries control bytes by design
 export const uiText = (text: string): string => String(text).replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
 const fit = (text: string, width: number) => truncateToWidth(text, Math.max(1, width));
 const pad = (text: string, width: number) => {
@@ -327,6 +328,7 @@ export async function showWorkbench(ctx: CommandContext, options: Options): Prom
 						if (matchesKey(data, Key.right) || matchesKey(data, Key.down) || data === " ") editing.choice = (editing.choice + 1) % editor.choices.length;
 					} else {
 						if (matchesKey(data, Key.ctrl("a"))) { editing.replace = true; refresh(); return; }
+      // oxlint-disable-next-line eslint/no-control-regex -- classifies raw terminal input, which carries control bytes by design
 						const printable = /^[^\x00-\x1f\x7f-\x9f]+$/u.test(data) || data.includes("\x1b[200~");
 						if (editing.replace && (printable || matchesKey(data, Key.backspace))) editing.input!.setValue("");
 						editing.replace = false;
@@ -422,7 +424,9 @@ export async function showWorkbench(ctx: CommandContext, options: Options): Prom
 					state.query = [...state.query].slice(0, -1).join(""); setCurrent(visible()[0]); refresh(); return;
 				}
 				if (!filtering) return;
+    // oxlint-disable-next-line eslint/no-control-regex -- classifies raw terminal input, which carries control bytes by design
 				const text = data.replace(/\x1b\[20[01]~/g, "");
+    // oxlint-disable-next-line eslint/no-control-regex -- classifies raw terminal input, which carries control bytes by design
 				if (text && /^[^\x00-\x1f\x7f-\x9f]+$/u.test(text)) { state.query += text; setCurrent(visible()[0]); refresh(); }
 			},
 		};

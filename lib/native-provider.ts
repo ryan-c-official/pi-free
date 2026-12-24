@@ -695,7 +695,7 @@ export function registerLegacyProviderFromNative(
 	// upstream is unverified on a live host: never put a real credential here.
 	const effectiveApiKey =
 		apiKey ||
-		(oauth ? undefined : models.length > 0 ? "placeholder" : undefined);
+		(oauth ? undefined : models.length > 0 ? "pi-free-anonymous" : undefined);
 
 	const config: Record<string, unknown> = {
 		name: provider.name ?? id,

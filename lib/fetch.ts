@@ -128,34 +128,37 @@ export async function fetchWithRetry(
 	let lastError: unknown;
 
 	for (let i = 0; i < retries; i++) {
+		let response: Response;
 		try {
-			const response = await fetchWithTimeout(url, options, timeoutMs);
-			if (response.ok) return response;
-
-			// If it's a rate limit, throw immediately
-			if (response.status === 429) {
-				throw new Error(`Rate limited (429)`);
-			}
-
-			// For server errors, retry with jittered exponential backoff.
-			if (response.status >= 500) {
-				lastError = new Error(`Server error ${response.status}`);
-				if (i < retries - 1) {
-					await sleep(computeRetryBackoffMs(i, delayMs));
-					continue;
-				}
-				// Last retry exhausted - throw the error
-				throw lastError;
-			}
-
-			return response; // Return non-ok but non-retryable responses
+			response = await fetchWithTimeout(url, options, timeoutMs);
 		} catch (error) {
 			lastError = error;
 			if (options.signal?.aborted) throw error;
 			if (i < retries - 1) {
 				await sleep(computeRetryBackoffMs(i, delayMs));
 			}
+			continue;
 		}
+		if (response.ok) return response;
+
+		// 429 is outside the catch on purpose: throwing from inside the try
+		// made the catch retry it, so rate-limited gateways got hit again.
+		if (response.status === 429) {
+			throw new Error(`Rate limited (429)`);
+		}
+
+		// For server errors, retry with jittered exponential backoff.
+		if (response.status >= 500) {
+			lastError = new Error(`Server error ${response.status}`);
+			if (i < retries - 1) {
+				await sleep(computeRetryBackoffMs(i, delayMs));
+				continue;
+			}
+			// Last retry exhausted - throw the error
+			throw lastError;
+		}
+
+		return response; // Return non-ok but non-retryable responses
 	}
 
 	throw lastError;

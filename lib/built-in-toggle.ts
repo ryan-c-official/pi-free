@@ -21,7 +21,11 @@ import type {
 	ProviderModelConfig,
 } from "@earendil-works/pi-coding-agent";
 import { PROVIDER_OPENCODE_FREE } from "../constants.ts";
-import { getOpencodeApiKey, toggleModelViewOverride } from "../config.ts";
+import {
+	applyHidden,
+	getOpencodeApiKey,
+	toggleModelViewOverride,
+} from "../config.ts";
 import { isChatModel, isChatModelConfig } from "./types.ts";
 import { recordAction } from "./action-log.ts";
 import { createLogger, withRunId } from "./logger.ts";
@@ -43,6 +47,7 @@ import {
 	recordNetworkFetch,
 } from "./startup-timing.ts";
 import { createToggleState } from "./toggle-state.ts";
+import { shouldUseLegacyProviderBridge } from "./native-provider.ts";
 import {
 	OPENCODE_DYNAMIC_API,
 	applyOpenCodeProtocolDefaults,
@@ -694,6 +699,7 @@ function createProviderState(
 	},
 ): BuiltInProviderState {
 	const { allModels, baseUrl, api, apiKey, source } = options;
+	const legacyHost = shouldUseLegacyProviderBridge(pi);
 	let currentModelRegistry = options.modelRegistry;
 	let stateForRefresh: BuiltInProviderState | undefined;
 	const freeModels = allModels.filter((m: ProviderModelConfig) =>
@@ -705,7 +711,10 @@ function createProviderState(
 	const currentModels = (
 		models = stateForRefresh?.toggleState.getCurrentModels() ?? allModels,
 	): ProviderModelConfig[] =>
-		models.map((model) => ({ ...model, api: OPENCODE_DYNAMIC_API }));
+		applyHidden(
+			models.map((model) => ({ ...model, api: OPENCODE_DYNAMIC_API })),
+			config.id,
+		);
 
 	// No return-type annotation: Babel 8 (Stryker's instrumenter parser)
 	// rejects typed arrows in ternary position (UnexpectedTypeAnnotation).
@@ -794,7 +803,11 @@ function createProviderState(
 		);
 		const providerConfig = {
 			baseUrl,
-			...(apiKey === undefined ? {} : { apiKey }),
+			...(apiKey !== undefined
+				? { apiKey }
+				: legacyHost && models.length > 0
+					? { apiKey: "pi-free-anonymous" }
+					: {}),
 			api: OPENCODE_DYNAMIC_API,
 			streamSimple: createOpenCodeStreamSimple(getOpenCodeSession(), {
 				anonymous: config.id === PROVIDER_OPENCODE_FREE,
